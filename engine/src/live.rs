@@ -77,7 +77,7 @@ pub fn dukascopy(sym: &str, now: i64, months: u32) -> Vec<(i64, f64, f64, f64, f
             }
         }
         if m == 1 { y -= 1; m = 12 } else { m -= 1 }
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
     }
     rows
 }

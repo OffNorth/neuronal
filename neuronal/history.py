@@ -10,15 +10,17 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 RAW = os.path.join(ROOT, 'raw')
 UA = {'User-Agent': 'Mozilla/5.0'}
 
-def get(url, tries=10, pause=2.0):
+def get(url, tries=12, pause=2.0):
     for k in range(tries):
+        wait = pause * (k + 1)
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60).read()
         except urllib.error.HTTPError as e:
             if e.code == 404: return None
+            if e.code == 429: wait = min(60 * (k + 1), 600)  # débit limité : longue pause
         except Exception:
             pass
-        time.sleep(pause * (k + 1))
+        time.sleep(wait)
     raise RuntimeError(f'échec : {url}')
 
 def cached(name, url, pause):
@@ -48,7 +50,7 @@ def binance(sym, y0):
 def dukascopy(sym, y0):
     rows, div = [], DUKA_DIV.get(sym, 1000)
     for y, m in months(y0):
-        b = cached(f'duka/{sym}-{y}-{m:02d}.bi5', f'https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{m - 1:02d}/BID_candles_hour_1.bi5', 1.5)
+        b = cached(f'duka/{sym}-{y}-{m:02d}.bi5', f'https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{m - 1:02d}/BID_candles_hour_1.bi5', 4)
         if not b: continue
         raw = lzma.decompress(b); base = int(dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp())
         for i in range(len(raw) // 24):

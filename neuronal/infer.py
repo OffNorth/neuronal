@@ -12,6 +12,15 @@ def export(nets, path, meta):
     np.savez_compressed(path, **arrs)
     json.dump({**meta, 'nets': len(nets)}, open(path.replace('.npz', '.json'), 'w'), indent=1, ensure_ascii=False)
 
+def export_json(nets, path, meta):
+    """Mêmes poids au format JSON, lus par le moteur Rust (engine/)."""
+    out = {'threshold': float(meta['threshold']), 'date': str(meta.get('date', '')), 'nets': []}
+    for n in nets:
+        W = n.state_dict() if hasattr(n, 'state_dict') else n
+        out['nets'].append({k: {'shape': list(v.shape), 'data': [float(x) for x in np.asarray(v, np.float32).ravel()]}
+                            for k, v in W.items()})
+    json.dump(out, open(path, 'w'))
+
 def load(path=os.path.join(ROOT, 'neuronal.npz')):
     z = np.load(path); meta = json.load(open(path.replace('.npz', '.json')))
     nets = [{name.split('|', 1)[1]: z[name] for name in z.files if name.startswith(f'{k}|')} for k in range(meta['nets'])]

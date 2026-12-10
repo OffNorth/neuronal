@@ -76,3 +76,14 @@ fn dates_et_bi5() {
     let b = parse_bi5(&r, 1000, 1000.0);
     assert_eq!(b, vec![(4600, 2000.0, 2020.0, 1990.0, 2010.0, 5.0)]);
 }
+
+/// Réseau requis : `cargo test --release -- --ignored`
+#[test]
+#[ignore]
+fn binance_en_direct() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let b = neuronal::live::fetch(&MARKETS[0], now);
+    println!("btc : {} bougies, dernière à {} (il y a {} min), clôture {}", b.t.len(), b.t.last().unwrap(), (now - b.t.last().unwrap()) / 60, b.c.last().unwrap());
+    assert!(b.t.len() >= 900 && now - b.t.last().unwrap() < 2 * 3600);
+    assert!(b.t.windows(2).all(|w| w[1] - w[0] == 3600));
+}

@@ -49,5 +49,8 @@ cd engine && cargo test --release && cargo build --release
 ```
 Le moteur se réveille chaque heure. Il décide pour la veille quand tous les marchés attendus ont leur clôture
 (crypto tous les jours, les autres en semaine), au plus tard à 06 h UTC ; un marché sans clôture garde sa position.
+Sources : Binance (crypto) ; Dukascopy (autres, même source qu'à l'entraînement : fichiers mensuels, puis fichiers
+journaliers pour le mois en cours). Si Dukascopy ne livre pas le mois en cours, la fin est complétée par Yahoo
+(contrats à terme), raccordée sur le dernier jour commun pour éviter un saut de prix.
 Telegram (facultatif) : variables d'environnement `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID`.
 Réglages : `CAPITAL` (10000), `RISK_PCT` (0.2), `MAX_LEVERAGE` (3). État : `state/swing.json` ; cache Dukascopy : `state/cache/`.

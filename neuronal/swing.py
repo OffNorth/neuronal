@@ -10,6 +10,8 @@ ND = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 IDK = os.environ.get('IDK', '/home/user/idk/data/research')
 LAGS = [1, 2, 3, 5, 10, 20, 40, 60, 120, 250]
 HZ = int(os.environ.get('HZ', 5))
+NAMES = list(MARKETS); COSTS = [v[4] for v in MARKETS.values()]; NCORE = len(NAMES)  # marchés tradés ; les suivants = EXTRA
+ENV = lambda k, d: type(d)(os.environ.get(k, d))
 
 def hourly(m):
     """Bougies 1 h du marché : historique le plus long disponible (idk pour indices / métaux / euro, neuronal sinon)."""
@@ -38,13 +40,43 @@ def build():
         g = daily(m)
         if g is None: print('absent :', m); continue
         dailies[k] = g
-    return assemble(dailies)
+    if ENV('EXTRA', 0):  # autres marchés Yahoo : exemples d'entraînement en plus, jamais tradés
+        from . import extra
+        for t in extra.EXTRA:
+            r = extra.load(t)
+            if not r or len(r) < 400: continue
+            g = pd.DataFrame(r, columns=['day', 'c']).drop_duplicates('day', keep='last').sort_values('day').reset_index(drop=True)
+            dailies[len(NAMES)] = g; NAMES.append(t); COSTS.append(0.0005)
+    D = assemble(dailies)
+    if ENV('MACRO', 0): D = add_macro(D)
+    return D
+
+def add_macro(D):
+    """Contexte économique (Yahoo, valeur de la séance du jour, connue avant 00 h UTC), recopié sur les jours sans séance."""
+    from . import extra
+    S = {t: pd.Series(dict(extra.load(t))).sort_index() for t in extra.MACRO if extra.load(t)}
+    S = {t: s[~s.index.duplicated(keep='last')] for t, s in S.items()}
+    days = pd.Index(sorted(set(D.day)))
+    f = {}
+    def norm_ret(s, L):
+        r = np.log(s).diff(); v = r.rolling(60, min_periods=40).std()
+        return np.log(s / s.shift(L)) / (v * np.sqrt(L))
+    if '^VIX' in S:
+        v = S['^VIX']; f['x_vix'] = np.log(v / v.rolling(250, min_periods=60).mean()); f['x_vix5'] = np.log(v / v.shift(5))
+    if '^TNX' in S:
+        t = S['^TNX']; f['x_tnx20'] = t - t.shift(20); f['x_tnx5'] = t - t.shift(5)
+        if '^IRX' in S: f['x_curve'] = (t - S['^IRX'].reindex(t.index).ffill(limit=5))
+    for t, n in [('DX-Y.NYB', 'dxy'), ('TLT', 'tlt'), ('CL=F', 'oil'), ('HG=F', 'cop')]:
+        if t in S: f[f'x_{n}20'] = norm_ret(S[t], 20); f[f'x_{n}5'] = norm_ret(S[t], 5)
+    if 'HYG' in S and 'LQD' in S:
+        cr = S['HYG'] / S['LQD'].reindex(S['HYG'].index).ffill(limit=5); f['x_credit20'] = norm_ret(cr.dropna(), 20)
+    X = pd.DataFrame({k: v.reindex(v.index.union(days)).ffill(limit=5).reindex(days) for k, v in f.items()}).clip(-8, 8)
+    return D.join(X, on='day')
 
 def assemble(dailies, live=False):
     """Entrées du modèle à partir des clôtures journalières {numéro de marché: DataFrame(day, c)}."""
     rows = []
     for k, g in dailies.items():
-        m = list(MARKETS)[k]
         r = np.log(g.c).diff()
         vol = r.ewm(span=60, min_periods=40).std().shift(0)
         f = {f'm{L}': np.log(g.c / g.c.shift(L)) / (vol * np.sqrt(L)) for L in LAGS}
@@ -54,11 +86,11 @@ def assemble(dailies, live=False):
         X = pd.DataFrame(f).clip(-8, 8)
         nxt = r.shift(-1) / vol  # gain du lendemain en écarts types (position prise à la clôture)
         fwd = (np.log(g.c.shift(-HZ) / g.c) / (vol * np.sqrt(HZ))).clip(-6, 6)
-        dd = pd.DataFrame({'day': g.day, 'mid': k, 'vol': vol, 'nxt': nxt, 'y': fwd, 'cost': MARKETS[m][4]})
+        dd = pd.DataFrame({'day': g.day, 'mid': k, 'vol': vol, 'nxt': nxt, 'y': fwd, 'cost': COSTS[k]})
         rows.append(pd.concat([dd, X], axis=1).iloc[60:])
     D = pd.concat(rows, ignore_index=True)
     if os.environ.get('CTX', '1') == '1':  # contexte : tendance moyenne de tous les marchés ce jour-là
-        for c in ['m5', 'm20', 'm120']: D['all_' + c] = D.groupby('day')[c].transform('mean')
+        for c in ['m5', 'm20', 'm120']: D['all_' + c] = D.day.map(D[D.mid < NCORE].groupby('day')[c].mean())  # marchés tradés seulement
     if os.environ.get('TARGET') == 'xs': D['y'] = D.y - D.groupby('day').y.transform('mean')  # relatif aux autres marchés
     D['dow'] = pd.to_datetime(D.day, unit='s').dt.dayofweek
     D['year'] = pd.to_datetime(D.day, unit='s').dt.year
@@ -66,19 +98,24 @@ def assemble(dailies, live=False):
 
 FEATS = None
 class MLP(nn.Module):
-    def __init__(self, nf, nm):
-        super().__init__(); self.emb = nn.Embedding(nm, 4)
-        self.net = nn.Sequential(nn.Linear(nf + 4, 64), nn.ReLU(), nn.Dropout(.2), nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1))
+    """Réseau : (entrées + profil du marché) → WIDTH → WIDTH/2 → … (DEPTH couches) → 1. Défaut 64-32, profil de 4."""
+    def __init__(self, nf, nm, width=None, depth=None, emb=None, drop=None):
+        super().__init__()
+        width, depth, emb, drop = width or ENV('WIDTH', 64), depth or ENV('DEPTH', 2), emb or ENV('EMB', 4), drop if drop is not None else ENV('DROP', .2)
+        self.emb = nn.Embedding(nm, emb)
+        L, w = [nn.Linear(nf + emb, width), nn.ReLU(), nn.Dropout(drop)], width
+        for _ in range(depth - 1): L += [nn.Linear(w, w // 2), nn.ReLU()]; w //= 2
+        self.net = nn.Sequential(*L, nn.Linear(w, 1))
     def forward(self, x, m): return self.net(torch.cat([x, self.emb(m)], 1)).squeeze(-1)
 
 def fit_mlp(X, m, y, Xv, mv, yv, seed):
-    torch.manual_seed(seed); net = MLP(X.shape[1], len(MARKETS)); opt = torch.optim.AdamW(net.parameters(), 1e-3, weight_decay=1e-2)
+    torch.manual_seed(seed); net = MLP(X.shape[1], len(NAMES)); opt = torch.optim.AdamW(net.parameters(), ENV('LR', 1e-3), weight_decay=ENV('WD', 1e-2))
     L = nn.HuberLoss(delta=1.5); T = lambda a: torch.tensor(a, dtype=torch.float32)
     X, y, Xv, yv, m, mv = T(X), T(y), T(Xv), T(yv), torch.tensor(m), torch.tensor(mv)
     best, state, bad = 1e9, None, 0; rng = np.random.default_rng(seed)
     for ep in range(60):
         net.train()
-        for b in np.array_split(rng.permutation(len(y)), max(1, len(y) // 256)):
+        for b in np.array_split(rng.permutation(len(y)), max(1, len(y) // ENV('BATCH', 256))):
             opt.zero_grad(); l = L(net(X[b], m[b]), y[b]); l.backward(); opt.step()
         net.eval()
         with torch.no_grad(): lv = L(net(Xv, mv), yv).item()
@@ -92,7 +129,7 @@ def fit_mlp(X, m, y, Xv, mv, yv, seed):
 
 def fit_pos(X, m, y, Xv, mv, yv, seed):
     """Réseau qui sort directement une position (−1…+1), entraîné à maximiser le ratio gain / risque (pas à prévoir)."""
-    torch.manual_seed(seed); net = MLP(X.shape[1], len(MARKETS)); opt = torch.optim.AdamW(net.parameters(), 3e-4, weight_decay=1e-2)
+    torch.manual_seed(seed); net = MLP(X.shape[1], len(NAMES)); opt = torch.optim.AdamW(net.parameters(), 3e-4, weight_decay=1e-2)
     T = lambda a: torch.tensor(a, dtype=torch.float32)
     X, y, Xv, yv, m, mv = T(X), T(y), T(Xv), T(yv), torch.tensor(m), torch.tensor(mv)
     sh = lambda p, r: (p * r).mean() / ((p * r).std() + 1e-6)
@@ -143,13 +180,14 @@ def sharpe(d):
 
 def main():
     global FEATS
-    D = build(); FEATS = [c for c in D.columns if c.startswith(('m', 'all_', 'vr', 'dd', 'up')) and c != 'mid']
+    D = build(); FEATS = [c for c in D.columns if c.startswith(('m', 'all_', 'vr', 'dd', 'up', 'x_')) and c != 'mid']
     kind = os.environ.get('MODEL', 'mlp'); seeds = int(os.environ.get('SEEDS', 5)); first = int(os.environ.get('FIRST', 2016))
     print(f'{len(D)} jours-marchés · {D.mid.nunique()} marchés · {D.year.min()}–{D.year.max()} · modèle {kind} · horizon {HZ} j', flush=True)
     res = {k: [] for k in ['IA', 'IA + tendance 1 mois', 'règle + ajustement IA', 'règle + ajustement IA ×1', 'placebo (ajustement mélangé)', 'acheteur + tendance 1 mois', 'acheteur', 'tendance 12 mois', 'tendance 1 mois', 'hasard']}
     for yr in range(first, D.year.max() + 1):
-        tr = np.where(D.year < yr - 1)[0]; va = np.where(D.year == yr - 1)[0]; te = np.where(D.year == yr)[0]
+        tr = np.where(D.year < yr - 1)[0]; va = np.where(D.year == yr - 1)[0]; te = np.where((D.year == yr) & (D.mid < NCORE))[0]
         pt, pv, va2 = model_preds(D, tr, va, te, kind, seeds)
+        cm = D.mid.values[va2] < NCORE; pv, va2 = pv[cm], va2[cm]  # échelle et biais mesurés sur les marchés tradés
         sc = np.std(pv) + 1e-9  # position = prévision / dispersion sur l'année d'avant, bornée à ±1
         pa = pt if kind == 'pos' else np.clip(pt / sc / 2, -1, 1); res['IA'].append(pnl(D, te, pa))
         base = (1 + np.sign(D.m20.values[te])) / 2

@@ -8,8 +8,12 @@ use crate::swing::{Model, Row};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct Hold { pub w: f64, pub notional: f64, pub price: f64, pub day: i64 }
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct Hold {
+    pub w: f64, pub notional: f64, pub price: f64, pub day: i64,
+    /// part « règle » (0, 0,5 ou 1) et ajustement de l'IA (−1 … 1) de la position, pour l'interface
+    #[serde(default)] pub base: f64, #[serde(default)] pub adj: f64,
+}
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct State {
@@ -46,7 +50,7 @@ pub fn ymd(t: i64) -> String {
     format!("{y}-{m:02}-{:02}", (t - month_start(y, m)) / 86400 + 1)
 }
 
-fn money(x: f64) -> String {
+pub fn money(x: f64) -> String {
     let s = format!("{:.0}", x.abs());
     let mut out = String::new();
     for (i, ch) in s.chars().enumerate() {
@@ -83,7 +87,7 @@ pub fn step(st: &mut State, model: &Model, rows: &HashMap<usize, Vec<Row>>, s: &
         let fee = (t - marked).abs() * MARKETS[*mid].cost / 2.0;
         st.equity -= fee; st.fees += fee;
         let id = MARKETS[*mid].id;
-        st.holds.insert(id.to_string(), Hold { w: *w, notional: *t, price: r.close, day: r.day });
+        st.holds.insert(id.to_string(), Hold { w: *w, notional: *t, price: r.close, day: r.day, base: dec.base, adj: dec.adj });
         let arrow = if *w > 0.05 { "🟢" } else if *w < -0.05 { "🔴" } else { "⚪" };
         lines.push(format!("{arrow} {id:7} {w:+.2} (règle {:.1}, IA {:+.2}) · {}", dec.base, dec.adj, money(*t)));
     }

@@ -1,0 +1,37 @@
+Référence : règle en place (acheteur + tendance 1 mois, 11 marchés)…
+absent : oil
+  Sharpe 2016–26 +0.97
+
+A. Carry sur devises (8 devises + dollar, taux directeurs BIS, change Yahoo), frais + surcoût de swap 0,5 %/an :
+  A1. carry 3 contre 3               · toutes +0.17 (t +0.8, 12/21) · ≤2015 +0.17 (t +0.5, 7/10) · 2016–26 +0.18 (t +0.6, 5/11) · corrélation +0.02 · mélange +0.77
+  A1b. idem sans surcoût de swap     · toutes +0.28 (t +1.3, 16/21) · ≤2015 +0.26 (t +0.8, 7/10) · 2016–26 +0.34 (t +1.1, 9/11)
+  A2. carry + tendance 3 mois        · toutes -0.10 (t -0.5, 12/21) · ≤2015 -0.10 (t -0.3, 6/10) · 2016–26 -0.10 (t -0.3, 6/11) · corrélation +0.01 · mélange +0.57
+  A3. carry, coupé si VIX > 30       · toutes +0.13 (t +0.6, 10/21) · ≤2015 +0.15 (t +0.5, 6/10) · 2016–26 +0.10 (t +0.4, 4/11) · corrélation +0.02 · mélange +0.71
+  A4. repère : tendance 12 mois devises · toutes -0.38 (t -1.8, 6/21) · ≤2015 -0.39 (t -1.2, 4/10) · 2016–26 -0.40 (t -1.3, 2/11) · corrélation -0.00 · mélange +0.37
+  A5. carry acheteur seul (3 meilleurs taux contre dollar) · toutes +0.18 (t +0.8, 12/21) · ≤2015 +0.31 (t +1.0, 6/10) · 2016–26 +0.00 (t +0.0, 6/11) · corrélation -0.00 · mélange +0.65
+
+B. Saisonnalités :
+  (122 séries Yahoo de plus de 6 ans)
+  B1. même mois les années passées (20 % hauts − 20 % bas, mensuel) · toutes +0.91 (t +5.7, 35/41) · ≤2015 +1.10 (t +6.0, 28/30) · 2016–26 +0.26 (t +0.9, 7/11) · corrélation +0.15 · mélange +0.79
+  B2. Halloween (26 indices actions) : mois nov–avr +1.14 %/mois, mai–oct +0.09 %/mois, écart t +8.1 (indices corrélés : t surestimé)
+        Halloween, moyenne des indices · toutes +0.77 (t +5.8, 46/57) · ≤2015 +0.86 (t +5.8, 38/46) · 2016–26 +0.46 (t +1.5, 8/11)
+        repère : toujours acheteur     · toutes +0.57 (t +4.3, 44/57) · ≤2015 +0.57 (t +3.9, 35/46) · 2016–26 +0.58 (t +1.9, 9/11)
+  B3. tournant du mois SPY (1993–) · toutes +0.40 (t +2.4, 22/34) · ≤2015 +0.41 (t +2.0, 15/23) · 2016–26 +0.40 (t +1.3, 7/11) · corrélation +0.04 · mélange +0.99
+      sous-périodes : 1993–2011 +0.42 · 2012–2026 +0.38
+        tournant du mois QQQ · toutes +0.34 (t +1.8, 19/28) · ≤2015 +0.30 (t +1.2, 12/17) · 2016–26 +0.43 (t +1.4, 7/11)
+        tournant du mois IWM · toutes +0.11 (t +0.6, 16/27) · ≤2015 +0.17 (t +0.7, 10/16) · 2016–26 +0.03 (t +0.1, 6/11)
+        tournant du mois EFA · toutes +0.26 (t +1.3, 14/26) · ≤2015 +0.34 (t +1.3, 8/15) · 2016–26 +0.12 (t +0.4, 6/11)
+        tournant du mois ^N225 · toutes +0.19 (t +1.4, 37/57) · ≤2015 +0.30 (t +2.0, 32/46) · 2016–26 -0.21 (t -0.7, 5/11)
+        tournant du mois ^GDAXI · toutes +0.51 (t +3.2, 27/39) · ≤2015 +0.64 (t +3.4, 20/28) · 2016–26 +0.10 (t +0.3, 7/11)
+  B4. veille de jour férié SPY · toutes +0.19 (t +1.1, 19/34) · ≤2015 +0.11 (t +0.5, 10/23) · 2016–26 +0.43 (t +1.4, 9/11) · corrélation +0.00 · mélange +1.02
+
+Lecture (11/12/2026) :
+- Carry devises : faible (+0,17 ; +0,28 sans surcoût de swap), t < 1,5 ; filtres (tendance, VIX) n'aident pas. Écarté.
+- Même mois les années passées : très fort avant 2016 (+1,10, 28/30 ans) mais affaibli depuis (+0,26, t 0,9) : effet publié
+  en 2008 puis exploité. Écarté pour l'instant.
+- Halloween : fort sur l'historique, mais depuis 2016 moins bon que rester acheteur (+0,46 contre +0,58). Écarté.
+- Tournant du mois SPY : stable (+0,42 en 1993–2011, +0,38 en 2012–2026), peu corrélé à la stratégie en place (+0,04).
+  Seul candidat ; faible seul (t 2,4 sur 34 ans). Gain attendu sur le portefeuille : petit (≈ +0,05 à +0,08 de Sharpe).
+- Veille de jour férié : faible (t 1,1). Écarté.
+« mélange » = moyenne à risque égal avec la règle en place (2016–2026) ; un mélange à risque égal avec une stratégie bien
+plus faible baisse le Sharpe : le bon dosage serait plus petit.

@@ -1,0 +1,87 @@
+# Paper trading de l'IA « règle + ajustement » sur les serveurs de GitHub (gratuit, sans serveur).
+# Un passage par jour après les clôtures (06:23 UTC, avec un rattrapage à 09:23 si GitHub a sauté le premier ;
+# le second ne fait rien si la journée est déjà décidée).
+# Mémoire (carnet paper + notes des news) : branche « paper-state », un commit par jour.
+# Secrets (Settings → Secrets and variables → Actions) : TELEGRAM_TOKEN, TELEGRAM_CHAT_ID (facultatifs),
+# ANTHROPIC_API_KEY (facultatif : notes des news, en observation seulement).
+# Variables (facultatives) : CAPITAL, RISK_PCT, MAX_LEVERAGE, NEWS_MODEL.
+name: Paper trading IA
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+    - cron: '23 9 * * *'
+  workflow_dispatch: # bouton « Run workflow » pour lancer à la main
+
+concurrency:
+  group: paper
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+
+      - name: Compiler le moteur
+        run: cargo build --release --manifest-path engine/Cargo.toml
+
+      - name: Restaurer la mémoire (carnet + news)
+        run: |
+          mkdir -p state
+          if git fetch -q origin paper-state 2>/dev/null; then
+            git archive FETCH_HEAD state | tar -x
+          fi
+          ls -la state
+
+      # Cache des fichiers Dukascopy (évite de tout retélécharger chaque jour)
+      - uses: actions/cache/restore@v4
+        with:
+          path: state/cache
+          key: duka-${{ github.run_id }}
+          restore-keys: duka-
+
+      - name: Paper trading (un passage)
+        run: ./engine/target/release/neuronal --once
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NEWS_MODEL: ${{ vars.NEWS_MODEL || 'claude-opus-5-5' }}
+          CAPITAL: ${{ vars.CAPITAL || '10000' }}
+          RISK_PCT: ${{ vars.RISK_PCT || '0.2' }}
+          MAX_LEVERAGE: ${{ vars.MAX_LEVERAGE || '3' }}
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: state/cache
+          key: duka-${{ github.run_id }}
+
+      - name: Sauvegarder la mémoire sur la branche paper-state
+        run: |
+          tmp="$RUNNER_TEMP/state"; mkdir -p "$tmp"
+          for f in swing.json news.jsonl; do [ -f "state/$f" ] && mv "state/$f" "$tmp/"; done
+          [ -f "$tmp/swing.json" ] || { echo "rien à sauvegarder"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin paper-state 2>/dev/null; then
+            git checkout -q -B paper-state FETCH_HEAD
+          else
+            git checkout -q --orphan paper-state && git rm -rq --cached .
+          fi
+          mkdir -p state && cp "$tmp"/* state/
+          git add -f state/swing.json $( [ -f state/news.jsonl ] && echo state/news.jsonl )
+          git diff --cached --quiet && { echo "pas de changement"; exit 0; }
+          git commit -qm "paper : $(date -u +%F)"
+          git push -q origin paper-state

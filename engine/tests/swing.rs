@@ -92,6 +92,18 @@ fn journees_et_bi5() {
 }
 
 #[test]
+fn news_rss_et_reponse() {
+    use neuronal::news;
+    let xml = "<rss><channel><title>x</title><item><title>Gold hits &amp; record - Reuters</title></item><item><title><![CDATA[BTC falls]]></title></item></channel></rss>";
+    assert_eq!(news::rss_titles(xml, 10), vec!["Gold hits & record - Reuters", "BTC falls"]);
+    let v = serde_json::json!({"stop_reason": "end_turn", "content": [{"type": "thinking", "thinking": "..."},
+        {"type": "text", "text": "{\"scores\": [{\"market\": \"gold\", \"score\": 1.4, \"confidence\": 0.8, \"reason\": \"record\"}]}"}]});
+    let s = news::parse(&v).unwrap();
+    assert_eq!(s[0].0, "gold"); assert_eq!(s[0].1, 1.0);
+    assert!(news::parse(&serde_json::json!({"stop_reason": "refusal", "content": []})).is_err());
+}
+
+#[test]
 fn raccord_sans_saut() {
     let base = (vec![1, 2, 3], vec![100.0, 101.0, 102.0]);
     let ext = (vec![2, 3, 4, 5], vec![50.0, 51.0, 52.0, 51.0]);

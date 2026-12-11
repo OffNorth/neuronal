@@ -33,10 +33,18 @@ def daily(m):
     return g[g.n >= 4].reset_index(drop=True)  # au moins 4 heures d'échange ce jour-là
 
 def build():
-    rows = []
+    dailies = {}
     for k, m in enumerate(MARKETS):
         g = daily(m)
         if g is None: print('absent :', m); continue
+        dailies[k] = g
+    return assemble(dailies)
+
+def assemble(dailies, live=False):
+    """Entrées du modèle à partir des clôtures journalières {numéro de marché: DataFrame(day, c)}."""
+    rows = []
+    for k, g in dailies.items():
+        m = list(MARKETS)[k]
         r = np.log(g.c).diff()
         vol = r.ewm(span=60, min_periods=40).std().shift(0)
         f = {f'm{L}': np.log(g.c / g.c.shift(L)) / (vol * np.sqrt(L)) for L in LAGS}
@@ -54,7 +62,7 @@ def build():
     if os.environ.get('TARGET') == 'xs': D['y'] = D.y - D.groupby('day').y.transform('mean')  # relatif aux autres marchés
     D['dow'] = pd.to_datetime(D.day, unit='s').dt.dayofweek
     D['year'] = pd.to_datetime(D.day, unit='s').dt.year
-    return D.replace([np.inf, -np.inf], np.nan).dropna(subset=['vol', 'nxt']).reset_index(drop=True)
+    return D.replace([np.inf, -np.inf], np.nan).dropna(subset=['vol'] if live else ['vol', 'nxt']).reset_index(drop=True)
 
 FEATS = None
 class MLP(nn.Module):
@@ -79,7 +87,8 @@ def fit_mlp(X, m, y, Xv, mv, yv, seed):
             bad += 1
             if bad >= 6: break
     net.load_state_dict(state); net.eval()
-    return lambda Z, mm: net(T(Z), torch.tensor(mm)).detach().numpy()
+    f = lambda Z, mm: net(T(Z), torch.tensor(mm)).detach().numpy(); f.net = net
+    return f
 
 def fit_pos(X, m, y, Xv, mv, yv, seed):
     """Réseau qui sort directement une position (−1…+1), entraîné à maximiser le ratio gain / risque (pas à prévoir)."""

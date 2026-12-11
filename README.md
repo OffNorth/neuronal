@@ -1,52 +1,53 @@
-# neuronal — IA neuronale de trading (paper trading seulement)
+# neuronal — IA de trading « règle + ajustement » (paper trading seulement)
 
-Une IA qui décide toute seule, toutes les 4 heures (00, 04, 08, 12, 16, 20 h UTC), d'acheter ou de vendre 12 marchés :
-crypto (BTC, ETH, SOL, BNB, XRP), Nasdaq, S&P 500, Dow Jones, or, argent, pétrole, euro/dollar. Chaque position est
-fermée 4 heures plus tard. **Argent fictif uniquement** : aucune clé de plateforme, aucun ordre réel.
+Une décision par jour, après la clôture de 00 h UTC, sur 11 marchés : crypto (BTC, ETH, SOL, BNB, XRP), Nasdaq,
+S&P 500, Dow Jones, or, argent, euro/dollar (pétrole : pas d'historique). **Argent fictif uniquement** : aucune clé de
+plateforme, aucun ordre réel.
 
-## Le réseau
-- Mémoire (GRU) sur les 48 dernières bougies d'une heure du marché : rendement, amplitude, corps, volume.
-- Contexte : mouvements sur 1 h / 4 h / 24 h des 12 marchés, heure du jour, jour de la semaine.
-- Un « profil » appris par marché.
-- Sortie : mouvement prévu des 4 heures suivantes, en écarts types. Au-delà d'un seuil (choisi sur l'année
-  précédente), l'IA prend position ; taille = 0,5 % du capital pour un mouvement normal, au plus 3 × le capital.
+## La stratégie
+1. **Règle** : acheteur ; à plat quand le marché a baissé sur le dernier mois → base = (1 + signe(tendance 1 mois)) / 2.
+2. **Ajustement IA** : un ensemble de 15 réseaux de neurones + des arbres (gradient boosting) prévoit le mouvement des
+   5 jours suivants à partir de 16 entrées journalières (tendances de 1 jour à 1 an, volatilité, écart au plus haut /
+   plus bas d'un an, tendance moyenne de tous les marchés) et d'un profil appris par marché.
+3. **Position** = base + 0,5 × ajustement (borné), entre −1 et 1,5 unités de risque. 1 unité = un mouvement quotidien
+   normal du marché qui vaut `RISK_PCT` % du capital (0,2 % par défaut) ; exposition totale ≤ `MAX_LEVERAGE` × capital (3).
+
+## Résultats (honnêtes, hors échantillon, frais compris)
+Test année par année 2016–2026 : modèles entraînés seulement sur les années d'avant. Ratio de Sharpe du portefeuille
+(même risque par marché) — `docs/research-swing-ajustement-ia-2026-12-11.txt`, `docs/research-swing-robustesse-2026-12-11.txt` :
+
+| Stratégie | Sharpe | Années positives |
+|---|---|---|
+| **Règle + ajustement IA (réseaux + arbres)** | **+1,12 à +1,23** | 9–10/11 |
+| Règle seule (acheteur + tendance 1 mois) | +0,97 | 9/11 |
+| Placebo (mêmes ajustements mélangés au hasard) | +0,88 à +0,99 | 8–9/11 |
+| IA seule | +0,71 à +0,77 | 8/11 |
+| Toujours acheteur | +0,64 | 8/11 |
+
+Écart ajustement − règle seule : t = +2,0 à +2,4 selon l'horizon (5, 10, 20 jours). **Prudence** : une dizaine de
+variantes ont été essayées et il n'y a que 11 années ; le gain est réel mais modeste et peut être en partie de la chance.
+Essais sans avantage : IA entraînée directement au ratio gain/risque, IA qui compare les marchés entre eux, et
+l'ancienne IA horaire (réseau GRU sur bougies 1 h, horizons 4 h et 24 h : −0,02 R par trade, t −1,0 à −1,4,
+`docs/research-10marches-*.txt`).
 
 ## Organisation
 | Partie | Langage | Rôle |
 |---|---|---|
-| `neuronal/history.py` | Python | historique 1 h (Binance, Dukascopy) |
-| `neuronal/research.py` | Python | test honnête année par année (réseaux entraînés seulement sur le passé, frais compris) |
-| `neuronal/train.py` | Python / PyTorch | entraînement final → `models/neuronal-weights.json` |
-| `engine/` | **Rust** | moteur en direct : cours, entrées, réseau, paper trading, Telegram |
+| `neuronal/swing.py` | Python | banc d'essai année par année (`MODEL=mlp\|gbm\|mix`, `HZ`, `SEEDS`…) |
+| `neuronal/swing_train.py` | Python / PyTorch / scikit-learn | modèle final → `models/swing.json` + fichier de concordance |
+| `engine/` | **Rust** | moteur en direct : clôtures journalières, entrées, réseaux, arbres, paper trading, Telegram |
 
-Le moteur Rust refait exactement les calculs de Python : `cargo test` compare ses entrées et prévisions à un fichier
-de référence produit par Python (`python3 -m neuronal.parity`) ; écart mesuré : 4·10⁻⁸.
+Le moteur Rust refait exactement les calculs de Python : `cargo test` compare ses entrées, prévisions et positions à
+`engine/tests/swing-fixture.json` (écarts mesurés : entrées 8·10⁻¹⁴, positions 3·10⁻⁸).
 
 ## Lancer
 ```
 pip install -r requirements.txt
-python3 -m neuronal.history 2017       # long : Dukascopy limite le débit
-python3 -m neuronal.research           # résultats année par année
-python3 -m neuronal.train              # modèle final
-cd engine && cargo build --release
-./target/release/neuronal              # chaque heure ; --once pour un seul passage
+python3 -m neuronal.swing_train        # modèle final (à relancer chaque mois ; utilise les historiques 1 h)
+cd engine && cargo test --release && cargo build --release
+./target/release/neuronal              # tourne en continu ; --once pour un seul passage
 ```
+Le moteur se réveille chaque heure. Il décide pour la veille quand tous les marchés attendus ont leur clôture
+(crypto tous les jours, les autres en semaine), au plus tard à 06 h UTC ; un marché sans clôture garde sa position.
 Telegram (facultatif) : variables d'environnement `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID`.
-Réglages : `CAPITAL` (10000), `RISK_PCT` (0.5), `MAX_LEVERAGE` (3). État : `state/paper.json`.
-
-## Résultats (honnêtes)
-**Crypto seule (11/12/2026, les autres marchés pas encore téléchargés)** — `docs/research-crypto-2026-12-11.txt` :
-2020–2026, 7 810 trades, **−0,018 R par trade (t −1,2), 3 années positives sur 7**. C'est mieux que le hasard
-(−0,084 R, qui correspond surtout aux frais) parce que l'IA trade moins, mais **ce n'est pas un avantage** :
-sur la crypto seule, le réseau ne bat pas les frais.
-
-**10 marchés (sans or ni pétrole, encore en téléchargement)** :
-| Horizon | Trades | R par trade | t | Années positives | Hasard | Toujours acheteur |
-|---|---|---|---|---|---|---|
-| 4 h | 5 073 | −0,019 | −1,0 | 3/7 | −0,087 | −0,077 |
-| 24 h | 8 725 | −0,017 | −1,4 | 4/7 | −0,035 | −0,013 |
-
-Détail : `docs/research-10marches-4h-2026-12-11.txt`, `docs/research-10marches-24h-2026-12-11.txt`.
-**Conclusion à ce stade : pas d'avantage.** Sur 24 h, l'IA fait même un peu moins bien que « toujours acheteur ».
-Aucun marché n'est nettement positif sur les deux horizons (argent +0,09 R à 4 h mais −0,02 R à 24 h : bruit).
-Le test avec les 12 marchés sera ajouté quand l'or et le pétrole seront téléchargés.
+Réglages : `CAPITAL` (10000), `RISK_PCT` (0.2), `MAX_LEVERAGE` (3). État : `state/swing.json` ; cache Dukascopy : `state/cache/`.

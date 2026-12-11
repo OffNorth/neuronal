@@ -1,37 +1,21 @@
-//! Bougies 1 h récentes (comme neuronal/live.py). Crypto : Binance (data-api.binance.vision).
-//! Autres : Dukascopy (même source qu'à l'entraînement), Yahoo en secours si Dukascopy est en retard.
-use crate::features::Bars;
+//! Clôtures journalières récentes (jour UTC, clôture à 00 h), comme neuronal/swing.py.
+//! Crypto : bougies 1 jour de Binance (data-api.binance.vision). Autres : bougies 1 h de Dukascopy (même source qu'à
+//! l'entraînement), regroupées par jour (au moins 4 heures d'échange) ; les mois terminés sont gardés en cache sur disque.
 use crate::http::get;
-use crate::markets::{duka_div, Market, MARKETS};
+use crate::markets::{duka_div, Market};
 
-fn finish(mut rows: Vec<(i64, f64, f64, f64, f64, f64)>, now: i64) -> Bars {
-    rows.sort_by_key(|r| r.0);
-    rows.dedup_by_key(|r| r.0);
-    let mut b = Bars::default();
-    for (t, o, h, l, c, v) in rows.into_iter().filter(|r| r.0 + 3600 <= now) {
-        b.t.push(t); b.o.push(o); b.h.push(h); b.l.push(l); b.c.push(c); b.v.push(v);
-    }
-    b
-}
+/// (jours, clôtures) des jours terminés avant `now`.
+pub type Daily = (Vec<i64>, Vec<f64>);
 
-pub fn binance(sym: &str, n: usize) -> Vec<(i64, f64, f64, f64, f64, f64)> {
-    let mut rows = Vec::new();
-    let mut end: Option<i64> = None;
-    while rows.len() < n {
-        let url = format!("https://data-api.binance.vision/api/v3/klines?symbol={sym}&interval=1h&limit=1000{}",
-            end.map(|e| format!("&endTime={e}")).unwrap_or_default());
-        let Some(b) = get(&url, 4) else { break };
-        let Ok(k) = serde_json::from_slice::<Vec<Vec<serde_json::Value>>>(&b) else { break };
-        if k.is_empty() { break; }
-        let f = |x: &serde_json::Value| x.as_str().and_then(|s| s.parse::<f64>().ok()).unwrap_or(f64::NAN);
-        let mut page: Vec<_> = k.iter().map(|x| (x[0].as_i64().unwrap_or(0) / 1000, f(&x[1]), f(&x[2]), f(&x[3]), f(&x[4]), f(&x[5]))).collect();
-        end = Some(k[0][0].as_i64().unwrap_or(0) - 1);
-        let full = k.len() == 1000;
-        page.extend(rows);
-        rows = page;
-        if !full { break; }
-    }
-    rows
+pub fn binance_daily(sym: &str, now: i64) -> Daily {
+    let url = format!("https://data-api.binance.vision/api/v3/klines?symbol={sym}&interval=1d&limit=1000");
+    let Some(b) = get(&url, 4) else { return (vec![], vec![]) };
+    let Ok(k) = serde_json::from_slice::<Vec<Vec<serde_json::Value>>>(&b) else { return (vec![], vec![]) };
+    k.iter().filter_map(|x| {
+        let t = x[0].as_i64()? / 1000;
+        let c = x[4].as_str()?.parse::<f64>().ok()?;
+        (t + 86400 <= now && c > 0.0).then_some((t, c))
+    }).unzip()
 }
 
 /// Jour civil (année, mois 1-12) d'un instant Unix, UTC.
@@ -65,48 +49,65 @@ pub fn parse_bi5(raw: &[u8], base: i64, div: f64) -> Vec<(i64, f64, f64, f64, f6
     }).collect()
 }
 
-pub fn dukascopy(sym: &str, now: i64, months: u32) -> Vec<(i64, f64, f64, f64, f64, f64)> {
+/// Bougies 1 h Dukascopy d'un mois (index 0-11 dans l'adresse) ; cache disque pour les mois finis depuis plus de 2 jours.
+/// None si un mois passé n'a pas pu être lu (l'historique serait troué : le marché est alors laissé de côté ce tour-ci).
+fn duka_month(sym: &str, y: i64, m: u32, now: i64, cache: &str) -> Option<Vec<(i64, f64, f64, f64, f64, f64)>> {
+    let next = if m == 12 { month_start(y + 1, 1) } else { month_start(y, m + 1) };
+    let path = format!("{cache}/{sym}-{y}-{m:02}.bi5");
+    let done = next + 2 * 86400 < now;
+    let bytes = match std::fs::read(&path) {
+        Ok(b) if done => Some(b),
+        _ => {
+            let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/BID_candles_hour_1.bi5", m - 1);
+            let b = get(&url, 4);
+            std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
+            if let (Some(b), true) = (&b, done) {
+                let _ = std::fs::create_dir_all(cache);
+                let _ = std::fs::write(&path, b);
+            }
+            b
+        }
+    };
+    let current = year_month(now) == (y, m);
+    let mut raw = Vec::new();
+    match bytes {
+        Some(b) if b.is_empty() => Some(vec![]),
+        Some(b) if lzma_rs::lzma_decompress(&mut &b[..], &mut raw).is_ok() => Some(parse_bi5(&raw, month_start(y, m), duka_div(sym))),
+        _ if current => Some(vec![]),
+        _ => None,
+    }
+}
+
+/// Regroupe des bougies 1 h (t = ouverture) en clôtures journalières : jour = date de l'ouverture, au moins 4 bougies.
+pub fn to_daily(mut rows: Vec<(i64, f64, f64, f64, f64, f64)>, now: i64) -> Daily {
+    rows.sort_by_key(|r| r.0);
+    rows.dedup_by_key(|r| r.0);
+    let (mut days, mut cl): Daily = (vec![], vec![]);
+    let mut i = 0;
+    while i < rows.len() {
+        let d = rows[i].0.div_euclid(86400) * 86400;
+        let mut j = i;
+        while j < rows.len() && rows[j].0.div_euclid(86400) * 86400 == d { j += 1; }
+        if j - i >= 4 && d + 86400 <= now { days.push(d); cl.push(rows[j - 1].4); }
+        i = j;
+    }
+    (days, cl)
+}
+
+pub fn dukascopy_daily(sym: &str, now: i64, months: u32, cache: &str) -> Daily {
     let (mut y, mut m) = year_month(now);
     let mut rows = Vec::new();
     for _ in 0..months {
-        let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/BID_candles_hour_1.bi5", m - 1);
-        if let Some(b) = get(&url, 4) {
-            let mut raw = Vec::new();
-            if !b.is_empty() && lzma_rs::lzma_decompress(&mut &b[..], &mut raw).is_ok() {
-                rows.extend(parse_bi5(&raw, month_start(y, m), duka_div(sym)));
-            }
+        match duka_month(sym, y, m, now, cache) {
+            Some(r) => rows.extend(r),
+            None => { eprintln!("{sym} {y}-{m:02} illisible : marché ignoré ce tour-ci"); return (vec![], vec![]); }
         }
         if m == 1 { y -= 1; m = 12 } else { m -= 1 }
-        std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
     }
-    rows
+    to_daily(rows, now)
 }
 
-pub fn yahoo(sym: &str) -> Vec<(i64, f64, f64, f64, f64, f64)> {
-    let url = format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1h&range=60d", sym.replace('=', "%3D"));
-    let Some(b) = get(&url, 2) else { return vec![] };
-    let Ok(j) = serde_json::from_slice::<serde_json::Value>(&b) else { return vec![] };
-    let r = &j["chart"]["result"][0];
-    let q = &r["indicators"]["quote"][0];
-    let ts = r["timestamp"].as_array().cloned().unwrap_or_default();
-    let col = |k: &str, i: usize| q[k][i].as_f64();
-    ts.iter().enumerate().filter_map(|(i, t)| {
-        let t = t.as_i64()?;
-        if t % 3600 != 0 { return None; }
-        Some((t, col("open", i)?, col("high", i)?, col("low", i)?, col("close", i)?, col("volume", i)?))
-    }).collect()
+/// Clôtures journalières d'un marché (environ 20 mois pour les marchés Dukascopy, 1000 jours pour la crypto).
+pub fn fetch(m: &Market, now: i64, cache: &str) -> Daily {
+    if m.src == "binance" { binance_daily(m.sym, now) } else { dukascopy_daily(m.sym, now, 20, cache) }
 }
-
-pub fn fetch(m: &Market, now: i64) -> Bars {
-    if m.src == "binance" { return finish(binance(m.sym, 1000), now); }
-    let mut rows = dukascopy(m.sym, now, 3);
-    let late = rows.iter().map(|r| r.0).max().is_none_or(|t| t + 3600 < now - 3 * 3600);
-    if late {
-        let y = yahoo(m.live_sym);
-        if !y.is_empty() { rows = y; }
-    }
-    finish(rows, now)
-}
-
-/// Toutes les bougies terminées avant `now`, dans l'ordre de MARKETS.
-pub fn recent(now: i64) -> Vec<Bars> { MARKETS.iter().map(|m| fetch(m, now)).collect() }

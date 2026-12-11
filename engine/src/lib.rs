@@ -1,8 +1,7 @@
-//! Moteur en direct de l'IA neuronale (paper trading). L'entraînement reste en Python (neuronal/train.py) ;
-//! ce moteur lit les poids exportés et refait exactement les mêmes calculs (vérifié par tests/parity.rs).
-pub mod features;
+//! Moteur en direct de « règle + ajustement IA » (paper trading). L'entraînement reste en Python
+//! (neuronal/swing_train.py) ; ce moteur lit le modèle exporté et refait exactement les mêmes calculs (tests/swing.rs).
+pub mod book;
 pub mod http;
 pub mod live;
 pub mod markets;
-pub mod net;
-pub mod paper;
+pub mod swing;

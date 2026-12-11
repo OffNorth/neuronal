@@ -1,7 +1,8 @@
-//! neuronal [--once] [--model chemin] [--state chemin]
-//! Tourne en continu (chaque heure, 1 min 30 après la clôture de la bougie) ou un seul passage avec --once.
+//! neuronal [--once] [--model models/swing.json] [--state state/swing.json] [--cache state/cache]
+//! Chaque heure : si la journée d'hier n'est pas encore décidée, lit les clôtures journalières ; décide quand tous les
+//! marchés attendus ont leur clôture d'hier (crypto tous les jours, autres en semaine), au plus tard à 06 h UTC.
 //! Telegram (facultatif) : variables d'environnement TELEGRAM_TOKEN et TELEGRAM_CHAT_ID.
-use neuronal::{http, live, markets::MARKETS, net::Model, paper};
+use neuronal::{book, http, live, markets::MARKETS, swing::{self, Model}};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
@@ -22,24 +23,39 @@ fn arg(name: &str, default: &str) -> String {
 
 fn main() {
     let once = std::env::args().any(|a| a == "--once");
-    let model_path = arg("--model", "models/neuronal-weights.json");
-    let state_path = arg("--state", "state/paper.json");
+    let (model_path, state_path, cache) = (arg("--model", "models/swing.json"), arg("--state", "state/swing.json"), arg("--cache", "state/cache"));
     let model = match Model::load(&model_path) {
         Ok(m) => m,
-        Err(e) => { eprintln!("modèle introuvable ({e}) : lancer d'abord python3 -m neuronal.train"); std::process::exit(1) }
+        Err(e) => { eprintln!("modèle introuvable ({e}) : lancer d'abord python3 -m neuronal.swing_train"); std::process::exit(1) }
     };
-    let s = paper::Settings::from_env();
-    tg(&format!("🤖 IA neuronale démarrée (paper, Rust) · modèle du {} · seuil {} · {} marchés", model.date, model.threshold, MARKETS.len()));
+    let s = book::Settings::from_env();
+    tg(&format!("🤖 IA « règle + ajustement » démarrée (paper, Rust) · modèle du {} · {} marchés · 1 décision par jour",
+        model.date, model.markets.len()));
     loop {
         let t = now();
-        let bars = live::recent(t);
-        let mut st = paper::load(&state_path, &s, t);
-        let (msgs, preds) = paper::step(&mut st, &bars, &model, &s, now());
-        if !preds.is_empty() { println!("prévisions : {}", preds.join(", ")); }
-        if let Err(e) = paper::save(&state_path, &st) { eprintln!("état non enregistré : {e}"); }
-        if !msgs.is_empty() { tg(&format!("🤖 <b>IA neuronale</b>\n{}", msgs.join("\n"))); }
+        let d = t.div_euclid(86400) * 86400 - 86400; // hier
+        let mut st = book::load(&state_path, &s, t);
+        if st.last_day < d {
+            let series: Vec<(usize, Vec<i64>, Vec<f64>)> = model.markets.iter().map(|&k| {
+                let (days, c) = live::fetch(&MARKETS[k], t, &cache);
+                (k, days, c)
+            }).collect();
+            let weekday = (d / 86400 + 3).rem_euclid(7) < 5;
+            let missing: Vec<&str> = series.iter()
+                .filter(|(k, days, _)| (MARKETS[*k].src == "binance" || weekday) && days.last() != Some(&d))
+                .map(|(k, _, _)| MARKETS[*k].id).collect();
+            if missing.is_empty() || t >= d + 86400 + 6 * 3600 {
+                let rows = swing::assemble(&model, &series);
+                let msg = book::step(&mut st, &model, &rows, &s, d);
+                let late = if missing.is_empty() { String::new() } else { format!("\nsans clôture d'hier (position gardée) : {}", missing.join(", ")) };
+                if let Err(e) = book::save(&state_path, &st) { eprintln!("état non enregistré : {e}"); }
+                tg(&format!("🤖 <b>IA règle + ajustement</b>\n{msg}{late}"));
+            } else {
+                println!("{} : en attente des clôtures de {}", book::ymd(d), missing.join(", "));
+            }
+        }
         if once { break; }
         let t = now();
-        std::thread::sleep(std::time::Duration::from_secs((3600 - t.rem_euclid(3600) + 90) as u64));
+        std::thread::sleep(std::time::Duration::from_secs((3600 - t.rem_euclid(3600) + 300) as u64));
     }
 }

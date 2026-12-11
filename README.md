@@ -40,4 +40,13 @@ Réglages : `CAPITAL` (10000), `RISK_PCT` (0.5), `MAX_LEVERAGE` (3). État : `st
 (−0,084 R, qui correspond surtout aux frais) parce que l'IA trade moins, mais **ce n'est pas un avantage** :
 sur la crypto seule, le réseau ne bat pas les frais.
 
-Le test avec les 12 marchés sera ajouté quand l'historique Dukascopy sera complet.
+**10 marchés (sans or ni pétrole, encore en téléchargement)** :
+| Horizon | Trades | R par trade | t | Années positives | Hasard | Toujours acheteur |
+|---|---|---|---|---|---|---|
+| 4 h | 5 073 | −0,019 | −1,0 | 3/7 | −0,087 | −0,077 |
+| 24 h | 8 725 | −0,017 | −1,4 | 4/7 | −0,035 | −0,013 |
+
+Détail : `docs/research-10marches-4h-2026-12-11.txt`, `docs/research-10marches-24h-2026-12-11.txt`.
+**Conclusion à ce stade : pas d'avantage.** Sur 24 h, l'IA fait même un peu moins bien que « toujours acheteur ».
+Aucun marché n'est nettement positif sur les deux horizons (argent +0,09 R à 4 h mais −0,02 R à 24 h : bruit).
+Le test avec les 12 marchés sera ajouté quand l'or et le pétrole seront téléchargés.

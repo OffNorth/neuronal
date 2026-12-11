@@ -1,0 +1,77 @@
+{
+ "actuel (mix, 5 réseaux)": {
+  "MODEL": "mix"
+ },
+ "+ macro": {
+  "MODEL": "mix",
+  "MACRO": "1"
+ },
+ "+ 100 marchés": {
+  "MODEL": "mix",
+  "EXTRA": "1",
+  "BATCH": "1024"
+ },
+ "+ macro + 100 marchés": {
+  "MODEL": "mix",
+  "MACRO": "1",
+  "EXTRA": "1",
+  "BATCH": "1024"
+ },
+ "grand réseau 256-128-64 (macro + 100 marchés)": {
+  "MODEL": "mlp",
+  "MACRO": "1",
+  "WIDTH": "256",
+  "DEPTH": "3",
+  "EMB": "8",
+  "EXTRA": "1",
+  "BATCH": "1024"
+ },
+ "très grand réseau 512-256-128 (macro + 100 marchés)": {
+  "MODEL": "mlp",
+  "MACRO": "1",
+  "WIDTH": "512",
+  "DEPTH": "3",
+  "EMB": "16",
+  "DROP": "0.3",
+  "EXTRA": "1",
+  "BATCH": "1024"
+ },
+ "mix grand réseau (macro + 100 marchés)": {
+  "MODEL": "mix",
+  "MACRO": "1",
+  "WIDTH": "256",
+  "DEPTH": "3",
+  "EMB": "8",
+  "EXTRA": "1",
+  "BATCH": "1024"
+ },
+ "actuel, autres graines (robustesse)": {
+  "MODEL": "mix",
+  "SEED0": "100"
+ },
+ "petit réseau 32-16": {
+  "MODEL": "mix",
+  "WIDTH": "32"
+ },
+ "plus régularisé (dropout .4, wd .1)": {
+  "MODEL": "mix",
+  "DROP": "0.4",
+  "WD": "0.1"
+ },
+ "sans contexte multi-marchés": {
+  "MODEL": "mix",
+  "CTX": "0"
+ },
+ "horizon 10 jours": {
+  "MODEL": "mix",
+  "HZ": "10"
+ },
+ "horizon 20 jours": {
+  "MODEL": "mix",
+  "HZ": "20"
+ },
+ "cible relative aux autres marchés": {
+  "MODEL": "mix",
+  "TARGET": "xs"
+ }
+}

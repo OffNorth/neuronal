@@ -31,6 +31,7 @@ def prepare(bars):
 def last_close(d, ts):
     """Dernière clôture connue à chaque instant de ts (bougie qui finit à t + 3600 ≤ instant : la bougie de t couvre [t, t+1h))."""
     i = np.searchsorted(d.t.values + 3600, ts, side='right') - 1
+    if not len(d): return np.full(len(ts), np.nan), i
     c = np.where(i >= 0, d.c.values[np.clip(i, 0, None)], np.nan)
     return c, i
 
@@ -39,7 +40,7 @@ def context(P, ts):
     cols = []
     for m in MK:
         d = P[m]; c0, i = last_close(d, ts)
-        vol = np.where(i >= 0, d.vol.values[np.clip(i, 0, None)], np.nan)
+        vol = np.full(len(ts), np.nan) if not len(d) else np.where(i >= 0, d.vol.values[np.clip(i, 0, None)], np.nan)
         for lag in (1, 4, 24):
             c1, _ = last_close(d, ts - lag * 3600)
             cols.append(np.clip(np.log(c0 / c1) / (vol * np.sqrt(lag)), -6, 6))

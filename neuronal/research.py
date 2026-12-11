@@ -14,7 +14,8 @@ THR = [0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4]
 def load_all():
     bars = {m: pd.read_csv(os.path.join(ROOT, f'{m}-1h.csv.gz')) for m in MARKETS if os.path.exists(os.path.join(ROOT, f'{m}-1h.csv.gz'))}
     missing = [m for m in MARKETS if m not in bars]
-    if missing: raise SystemExit(f'historique manquant : {missing} (python3 -m neuronal.history)')
+    if missing and os.environ.get('PARTIAL') != '1': raise SystemExit(f'historique manquant : {missing} (python3 -m neuronal.history ; PARTIAL=1 pour tester sans eux)')
+    for m in missing: bars[m] = pd.DataFrame({c: pd.Series(dtype='int64' if c == 't' else 'float64') for c in 'tohlcv'})  # marché absent : contexte à 0
     P = prepare(bars); parts = [samples(P, m) for m in MK]
     S = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     S['cost'] = np.concatenate([np.full(len(p['ts']), MARKETS[m][4]) for m, p in zip(MK, parts)])

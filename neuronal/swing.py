@@ -112,13 +112,14 @@ def main():
     D = build(); FEATS = [c for c in D.columns if c.startswith(('m', 'all_', 'vr', 'dd', 'up')) and c != 'mid']
     kind = os.environ.get('MODEL', 'mlp'); seeds = int(os.environ.get('SEEDS', 5)); first = int(os.environ.get('FIRST', 2016))
     print(f'{len(D)} jours-marchés · {D.mid.nunique()} marchés · {D.year.min()}–{D.year.max()} · modèle {kind} · horizon {HZ} j', flush=True)
-    res = {k: [] for k in ['IA', 'IA + tendance 1 mois', 'acheteur', 'tendance 12 mois', 'tendance 1 mois', 'hasard']}
+    res = {k: [] for k in ['IA', 'IA + tendance 1 mois', 'acheteur + tendance 1 mois', 'acheteur', 'tendance 12 mois', 'tendance 1 mois', 'hasard']}
     for yr in range(first, D.year.max() + 1):
         tr = np.where(D.year < yr - 1)[0]; va = np.where(D.year == yr - 1)[0]; te = np.where(D.year == yr)[0]
         pt, pv, va2 = model_preds(D, tr, va, te, kind, seeds)
         sc = np.std(pv) + 1e-9  # position = prévision / dispersion sur l'année d'avant, bornée à ±1
         pa = np.clip(pt / sc / 2, -1, 1); res['IA'].append(pnl(D, te, pa))
         res['IA + tendance 1 mois'].append(pnl(D, te, (pa + np.sign(D.m20.values[te])) / 2))
+        res['acheteur + tendance 1 mois'].append(pnl(D, te, (1 + np.sign(D.m20.values[te])) / 2))
         res['acheteur'].append(pnl(D, te, np.ones(len(te))))
         res['tendance 12 mois'].append(pnl(D, te, np.sign(D.m250.values[te]).astype(float)))
         res['tendance 1 mois'].append(pnl(D, te, np.sign(D.m20.values[te]).astype(float)))
@@ -129,7 +130,7 @@ def main():
     for k, v in res.items():
         d = pd.concat(v); s, port = sharpe(d)
         yrs = port.groupby(pd.to_datetime(port.index, unit='s').year).sum()
-        print(f'  {k:17s} {s:+.2f} · années positives {(yrs > 0).sum()}/{len(yrs)}')
+        print(f'  {k:27s} {s:+.2f} · années positives {(yrs > 0).sum()}/{len(yrs)}')
     d = pd.concat(res['IA']); print('IA par marché (Sharpe) :')
     for k, m in enumerate(MARKETS):
         x = d[d.mid == k].g

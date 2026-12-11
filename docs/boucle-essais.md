@@ -18,3 +18,14 @@ Test année par année 2016–2026, 11 marchés tradés, frais compris (5 résea
 | horizon 10 jours | +1.18 | 9/11 | +0.83 | +0.97 | +2.71 |
 | horizon 20 jours | +1.14 | 9/11 | +0.67 | +0.97 | +2.23 |
 | cible relative aux autres marchés | +1.04 | 9/11 | +0.49 | +0.97 | +1.32 |
+| horizon 10 jours, autres graines (confirmation) | +1.14 | 9/11 | +0.69 | +0.97 | +2.22 |
+| horizon 10 jours, graines 200 | +1.15 | 9/11 | +0.67 | +0.97 | +2.29 |
+| actuel, graines 200 | +1.13 | 9/11 | +0.76 | +0.97 | +2.10 |
+
+## Conclusion (11/12/2026)
+
+- Plus de données (macro, 100 marchés) et réseaux plus grands : moins bien que le modèle actuel (sur-apprentissage).
+- Horizon 10 jours sur 3 jeux de graines : +1.18 / +1.14 / +1.15 (moyenne +1.16) contre modèle actuel +1.15 / +1.12 / +1.13 (moyenne +1.13).
+  Écart +0.02 : dans le bruit, donc pas de changement.
+- Tous les réglages finissent entre +1.04 et +1.18 : le modèle a atteint le plafond de ces données. Prochaine source de gain possible : une
+  information nouvelle (news, en observation), pas des réglages.

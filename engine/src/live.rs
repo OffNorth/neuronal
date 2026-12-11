@@ -50,32 +50,61 @@ pub fn parse_bi5(raw: &[u8], base: i64, div: f64) -> Vec<(i64, f64, f64, f64, f6
 }
 
 /// Bougies 1 h Dukascopy d'un mois (index 0-11 dans l'adresse) ; cache disque pour les mois finis depuis plus de 2 jours.
-/// None si un mois passé n'a pas pu être lu (l'historique serait troué : le marché est alors laissé de côté ce tour-ci).
-fn duka_month(sym: &str, y: i64, m: u32, now: i64, cache: &str) -> Option<Vec<(i64, f64, f64, f64, f64, f64)>> {
-    let next = if m == 12 { month_start(y + 1, 1) } else { month_start(y, m + 1) };
-    let path = format!("{cache}/{sym}-{y}-{m:02}.bi5");
-    let done = next + 2 * 86400 < now;
-    let bytes = match std::fs::read(&path) {
-        Ok(b) if done => Some(b),
-        _ => {
-            let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/BID_candles_hour_1.bi5", m - 1);
-            let b = get(&url, 6);
-            std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
-            if let (Some(b), true) = (&b, done) {
-                let _ = std::fs::create_dir_all(cache);
-                let _ = std::fs::write(&path, b);
-            }
-            b
-        }
-    };
-    let current = year_month(now) == (y, m);
-    let mut raw = Vec::new();
-    match bytes {
-        Some(b) if b.is_empty() => Some(vec![]),
-        Some(b) if lzma_rs::lzma_decompress(&mut &b[..], &mut raw).is_ok() => Some(parse_bi5(&raw, month_start(y, m), duka_div(sym))),
-        _ if current => Some(vec![]),
-        _ => None,
+type Bar = (i64, f64, f64, f64, f64, f64);
+
+/// Lecture avec cache disque : Ok(Some(octets)), Ok(None) si le fichier n'existe pas (404), Err si échec réseau.
+/// `keep` : la réponse est définitive (période terminée) et peut être gardée ; un 404 gardé devient un fichier vide.
+fn cached(url: &str, path: &str, keep: bool) -> Result<Option<Vec<u8>>, ()> {
+    if keep { if let Ok(b) = std::fs::read(path) { return Ok(if b.is_empty() { None } else { Some(b) }); } }
+    let r = crate::http::fetch(url, 6);
+    std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
+    if let (Ok(b), true) = (&r, keep) {
+        if let Some(d) = std::path::Path::new(path).parent() { let _ = std::fs::create_dir_all(d); }
+        let _ = std::fs::write(path, b.as_deref().unwrap_or(&[]));
     }
+    r
+}
+
+fn unpack(b: &[u8], base: i64, sym: &str) -> Option<Vec<Bar>> {
+    let mut raw = Vec::new();
+    if b.is_empty() { return Some(vec![]); }
+    lzma_rs::lzma_decompress(&mut &b[..], &mut raw).ok()?;
+    Some(parse_bi5(&raw, base, duka_div(sym)))
+}
+
+/// Bougies 1 h Dukascopy d'un mois. Le fichier mensuel n'est publié qu'après la fin du mois : sinon, fichiers
+/// journaliers de bougies 1 min (publiés le lendemain), regroupés par heure. None si une partie n'a pas pu être lue
+/// (l'historique serait troué : le marché est alors laissé de côté ce tour-ci).
+fn duka_month(sym: &str, y: i64, m: u32, now: i64, cache: &str) -> Option<Vec<Bar>> {
+    let start = month_start(y, m);
+    let next = if m == 12 { month_start(y + 1, 1) } else { month_start(y, m + 1) };
+    let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/BID_candles_hour_1.bi5", m - 1);
+    match cached(&url, &format!("{cache}/{sym}-{y}-{m:02}.bi5"), next + 2 * 86400 < now) {
+        Ok(Some(b)) => return unpack(&b, start, sym),
+        Err(()) => return None,
+        Ok(None) => {}
+    }
+    let mut mins: Vec<Bar> = vec![];
+    let mut d = start;
+    while d < next && d + 86400 <= now {
+        let day = (d - start) / 86400 + 1;
+        let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/{day:02}/BID_candles_min_1.bi5", m - 1);
+        match cached(&url, &format!("{cache}/{sym}-{y}-{m:02}-{day:02}.bi5"), d + 2 * 86400 < now) {
+            Ok(Some(b)) => mins.extend(unpack(&b, d, sym)?),
+            Ok(None) => {}
+            Err(()) => return None,
+        }
+        d += 86400;
+    }
+    let mut hours: Vec<Bar> = vec![];
+    for r in mins {
+        let h = r.0.div_euclid(3600) * 3600;
+        match hours.last_mut() {
+            Some(b) if b.0 == h => { b.2 = b.2.max(r.2); b.3 = b.3.min(r.3); b.4 = r.4; b.5 += r.5; }
+            _ => hours.push((h, r.1, r.2, r.3, r.4, r.5)),
+        }
+    }
+    Some(hours)
 }
 
 /// Regroupe des bougies 1 h (t = ouverture) en clôtures journalières : jour = date de l'ouverture, au moins 4 bougies.

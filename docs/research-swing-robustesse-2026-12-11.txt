@@ -1,0 +1,53 @@
+Robustesse swing (journalier, 11 marchés, 2016–2026, hors échantillon, frais compris) — 2026-12-11
+
+== MLP CTX=0.txt
+  IA                +0.78 · années positives 8/11
+  IA + tendance 1 mois +1.05 · années positives 9/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== MLP HZ=1.txt
+  IA                +0.34 · années positives 7/11
+  IA + tendance 1 mois +0.77 · années positives 8/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== MLP HZ=10.txt
+  IA                +0.79 · années positives 8/11
+  IA + tendance 1 mois +1.04 · années positives 9/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== MLP HZ=20.txt
+  IA                +0.66 · années positives 8/11
+  IA + tendance 1 mois +0.95 · années positives 9/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== MLP SEED0=100.txt
+  IA                +0.65 · années positives 8/11
+  IA + tendance 1 mois +0.97 · années positives 9/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== MLP SEED0=200.txt
+  IA                +0.73 · années positives 8/11
+  IA + tendance 1 mois +1.01 · années positives 9/11
+  acheteur          +0.64 · années positives 8/11
+  tendance 12 mois  +0.39 · années positives 6/11
+  tendance 1 mois   +0.68 · années positives 11/11
+  hasard            -0.93 · années positives 3/11
+
+== repère équitable (sans IA) : acheteur + tendance 1 mois = +0.97 · 9/11 années
+
+Verdict : l'IA seule (+0.65 à +0.79) ≈ acheteur (+0.64) / tendance 1 mois (+0.68). Le mélange IA + tendance (+0.95 à +1.05) n'est pas meilleur que acheteur + tendance sans IA (+0.97). Aucun apport robuste du réseau.

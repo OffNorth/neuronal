@@ -1,0 +1,6 @@
+# en direct (paper trading) : numpy + pandas suffisent
+numpy
+pandas
+# recherche / entraînement seulement
+torch
+pytest

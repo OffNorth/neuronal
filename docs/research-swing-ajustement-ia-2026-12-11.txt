@@ -1,0 +1,97 @@
+IA en ajustement de la règle « acheteur + tendance 1 mois » — 2026-12-11 (11 marchés, 2016–2026, hors échantillon, frais compris)
+
+== data/x2/MODEL-pos.txt
+  IA                          +0.21 · années positives 4/11
+  IA + tendance 1 mois        +0.69 · années positives 9/11
+  règle + ajustement IA       +1.00 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+IA par marché (Sharpe) :
+
+== data/x2/MODEL-mlp_TARGET-xs.txt
+  IA                          +0.30 · années positives 6/11
+  IA + tendance 1 mois        +0.75 · années positives 9/11
+  règle + ajustement IA       +1.00 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+IA par marché (Sharpe) :
+
+== data/x3/MODEL-gbm.txt
+  IA                          +0.48 · années positives 8/11
+  IA + tendance 1 mois        +0.84 · années positives 9/11
+  règle + ajustement IA       +1.08 · années positives 9/11
+  règle + ajustement IA ×1    +1.09 · années positives 9/11
+  placebo (ajustement mélangé) +0.86 · années positives 8/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +1.39 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x3/MODEL-mlp.txt
+  IA                          +0.77 · années positives 8/11
+  IA + tendance 1 mois        +1.03 · années positives 9/11
+  règle + ajustement IA       +1.12 · années positives 9/11
+  règle + ajustement IA ×1    +1.17 · années positives 10/11
+  placebo (ajustement mélangé) +0.90 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +2.04 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x3/MODEL-mlp_SEED0-100.txt
+  IA                          +0.65 · années positives 8/11
+  IA + tendance 1 mois        +0.97 · années positives 9/11
+  règle + ajustement IA       +1.07 · années positives 9/11
+  règle + ajustement IA ×1    +1.09 · années positives 10/11
+  placebo (ajustement mélangé) +0.83 · années positives 8/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +1.42 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x3/MODEL-mlp_SEED0-200.txt
+  IA                          +0.73 · années positives 8/11
+  IA + tendance 1 mois        +1.01 · années positives 9/11
+  règle + ajustement IA       +1.10 · années positives 9/11
+  règle + ajustement IA ×1    +1.13 · années positives 10/11
+  placebo (ajustement mélangé) +0.88 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +1.68 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x4/MODEL-mix_SEEDS-15.txt
+  IA                          +0.75 · années positives 8/11
+  IA + tendance 1 mois        +0.99 · années positives 9/11
+  règle + ajustement IA       +1.12 · années positives 9/11
+  règle + ajustement IA ×1    +1.18 · années positives 9/11
+  placebo (ajustement mélangé) +0.88 · années positives 8/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +2.03 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x4/MODEL-mix_SEEDS-15_HZ-10.txt
+  IA                          +0.77 · années positives 8/11
+  IA + tendance 1 mois        +0.99 · années positives 9/11
+  règle + ajustement IA       +1.16 · années positives 9/11
+  règle + ajustement IA ×1    +1.23 · années positives 10/11
+  placebo (ajustement mélangé) +0.98 · années positives 8/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +2.42 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x4/MODEL-mix_SEEDS-15_HZ-20.txt
+  IA                          +0.71 · années positives 8/11
+  IA + tendance 1 mois        +0.96 · années positives 9/11
+  règle + ajustement IA       +1.15 · années positives 9/11
+  règle + ajustement IA ×1    +1.21 · années positives 10/11
+  placebo (ajustement mélangé) +0.99 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +2.20 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+== data/x4/MODEL-mlp_SEEDS-15.txt
+  IA                          +0.73 · années positives 8/11
+  IA + tendance 1 mois        +1.01 · années positives 9/11
+  règle + ajustement IA       +1.09 · années positives 9/11
+  règle + ajustement IA ×1    +1.12 · années positives 10/11
+  placebo (ajustement mélangé) +0.87 · années positives 9/11
+  acheteur + tendance 1 mois  +0.97 · années positives 9/11
+Écart ajustement IA − règle seule : t = +1.66 (au-delà de +2 : probablement réel)
+IA par marché (Sharpe) :
+
+Verdict : l'ajustement par l'ensemble réseaux + arbres bat la règle seule (+1.12 à +1.23 contre +0.97, t 2.0 à 2.4) et le placebo ; prudence : beaucoup de variantes essayées, 11 années.

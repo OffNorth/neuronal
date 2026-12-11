@@ -123,20 +123,56 @@ pub fn to_daily(mut rows: Vec<(i64, f64, f64, f64, f64, f64)>, now: i64) -> Dail
     (days, cl)
 }
 
-pub fn dukascopy_daily(sym: &str, now: i64, months: u32, cache: &str) -> Daily {
-    let (mut y, mut m) = year_month(now);
+/// Bougies 1 h Yahoo (contrats à terme) des 90 derniers jours — secours pour le mois en cours.
+pub fn yahoo_hourly(sym: &str) -> Vec<Bar> {
+    let url = format!("https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1h&range=90d", sym.replace('=', "%3D"));
+    let Some(b) = get(&url, 3) else { return vec![] };
+    let Ok(j) = serde_json::from_slice::<serde_json::Value>(&b) else { return vec![] };
+    let r = &j["chart"]["result"][0];
+    let q = &r["indicators"]["quote"][0];
+    let ts = r["timestamp"].as_array().cloned().unwrap_or_default();
+    let col = |k: &str, i: usize| q[k][i].as_f64();
+    ts.iter().enumerate().filter_map(|(i, t)| {
+        let t = t.as_i64()?.div_euclid(3600) * 3600;
+        Some((t, col("open", i)?, col("high", i)?, col("low", i)?, col("close", i)?, col("volume", i).unwrap_or(1.0)))
+    }).collect()
+}
+
+/// Prolonge une série par une autre, mise à l'échelle sur leur dernier jour commun (pas de saut de prix au raccord).
+pub fn splice(base: Daily, ext: Daily) -> Daily {
+    let (mut days, mut c) = base;
+    let Some(i) = days.iter().rposition(|d| ext.0.contains(d)) else { return (days, c) };
+    let j = ext.0.iter().position(|d| *d == days[i]).unwrap();
+    let k = c[i] / ext.1[j];
+    days.truncate(i + 1); c.truncate(i + 1);
+    for (d, x) in ext.0[j + 1..].iter().zip(&ext.1[j + 1..]) { days.push(*d); c.push(x * k); }
+    (days, c)
+}
+
+/// Clôtures Dukascopy sur `months` mois. Si le mois en cours (ou le précédent) ne peut pas être lu, la fin est
+/// complétée par Yahoo, raccordée sur le dernier jour commun. Vide si un mois plus ancien manque.
+pub fn dukascopy_daily(sym: &str, live_sym: &str, now: i64, months: u32, cache: &str) -> Daily {
+    let (y0, m0) = year_month(now);
+    let mut ym: Vec<(i64, u32)> = vec![];
+    let (mut y, mut m) = (y0, m0);
+    for _ in 0..months { ym.push((y, m)); if m == 1 { y -= 1; m = 12 } else { m -= 1 } }
+    ym.reverse();
     let mut rows = Vec::new();
-    for _ in 0..months {
+    for (k, &(y, m)) in ym.iter().enumerate() {
         match duka_month(sym, y, m, now, cache) {
             Some(r) => rows.extend(r),
+            None if k + 2 >= ym.len() => {
+                let yh = to_daily(yahoo_hourly(live_sym), now);
+                eprintln!("{sym} {y}-{m:02} illisible : fin complétée par Yahoo ({live_sym}, {} jours)", yh.0.len());
+                return splice(to_daily(rows, now), yh);
+            }
             None => { eprintln!("{sym} {y}-{m:02} illisible : marché ignoré ce tour-ci"); return (vec![], vec![]); }
         }
-        if m == 1 { y -= 1; m = 12 } else { m -= 1 }
     }
     to_daily(rows, now)
 }
 
 /// Clôtures journalières d'un marché (environ 20 mois pour les marchés Dukascopy, 1000 jours pour la crypto).
 pub fn fetch(m: &Market, now: i64, cache: &str) -> Daily {
-    if m.src == "binance" { binance_daily(m.sym, now) } else { dukascopy_daily(m.sym, now, 20, cache) }
+    if m.src == "binance" { binance_daily(m.sym, now) } else { dukascopy_daily(m.sym, m.live_sym, now, 20, cache) }
 }

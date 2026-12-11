@@ -92,6 +92,15 @@ fn journees_et_bi5() {
 }
 
 #[test]
+fn raccord_sans_saut() {
+    let base = (vec![1, 2, 3], vec![100.0, 101.0, 102.0]);
+    let ext = (vec![2, 3, 4, 5], vec![50.0, 51.0, 52.0, 51.0]);
+    let (d, c) = live::splice(base, ext);
+    assert_eq!(d, vec![1, 2, 3, 4, 5]);
+    assert!((c[3] - 102.0 * 52.0 / 51.0).abs() < 1e-9 && (c[4] - 102.0 * 51.0 / 51.0).abs() < 1e-9);
+}
+
+#[test]
 #[ignore]
 fn binance_en_direct() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;

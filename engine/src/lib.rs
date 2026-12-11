@@ -4,4 +4,5 @@ pub mod book;
 pub mod http;
 pub mod live;
 pub mod markets;
+pub mod news;
 pub mod swing;

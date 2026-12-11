@@ -2,7 +2,7 @@
 //! Chaque heure : si la journée d'hier n'est pas encore décidée, lit les clôtures journalières ; décide quand tous les
 //! marchés attendus ont leur clôture d'hier (crypto tous les jours, autres en semaine), au plus tard à 06 h UTC.
 //! Telegram (facultatif) : variables d'environnement TELEGRAM_TOKEN et TELEGRAM_CHAT_ID.
-use neuronal::{book, http, live, markets::MARKETS, swing::{self, Model}};
+use neuronal::{book, http, live, markets::MARKETS, news, swing::{self, Model}};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
@@ -49,7 +49,10 @@ fn main() {
                 let msg = book::step(&mut st, &model, &rows, &s, d);
                 let late = if missing.is_empty() { String::new() } else { format!("\nsans clôture d'hier (position gardée) : {}", missing.join(", ")) };
                 if let Err(e) = book::save(&state_path, &st) { eprintln!("état non enregistré : {e}"); }
-                tg(&format!("🤖 <b>IA règle + ajustement</b>\n{msg}{late}"));
+                let closes: Vec<(usize, f64)> = rows.iter().filter_map(|(k, v)| v.last().map(|r| (*k, r.close))).collect();
+                let news_path = std::path::Path::new(&state_path).with_file_name("news.jsonl");
+                let obs = news::observe(&model.markets, &closes, d, &news_path.to_string_lossy());
+                tg(&format!("🤖 <b>IA règle + ajustement</b>\n{msg}{late}{obs}"));
             } else {
                 println!("{} : en attente des clôtures de {}", book::ymd(d), missing.join(", "));
             }

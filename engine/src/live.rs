@@ -157,20 +157,30 @@ pub fn dukascopy_daily(sym: &str, live_sym: &str, now: i64, months: u32, cache: 
     let (mut y, mut m) = (y0, m0);
     for _ in 0..months { ym.push((y, m)); if m == 1 { y -= 1; m = 12 } else { m -= 1 } }
     ym.reverse();
+    // Tous les mois sont demandés, même après un échec (ils restent en cache pour le passage suivant). On garde la suite
+    // continue de mois la plus récente ; un mois ancien illisible coupe l'historique avant lui (il en faut ≥ MIN_DAYS).
+    let got: Vec<Option<Vec<Bar>>> = ym.iter().map(|&(y, m)| duka_month(sym, y, m, now, cache)).collect();
+    let n = got.len();
+    let first = got.iter().enumerate().rev().find(|(i, g)| g.is_none() && *i + 2 < n).map_or(0, |(i, _)| i + 1);
+    if first > 0 { let (y, m) = ym[first - 1]; eprintln!("{sym} {y}-{m:02} illisible : historique pris à partir du mois suivant"); }
     let mut rows = Vec::new();
-    for (k, &(y, m)) in ym.iter().enumerate() {
-        match duka_month(sym, y, m, now, cache) {
-            Some(r) => rows.extend(r),
-            None if k + 2 >= ym.len() => {
-                let yh = to_daily(yahoo_hourly(live_sym), now);
-                eprintln!("{sym} {y}-{m:02} illisible : fin complétée par Yahoo ({live_sym}, {} jours)", yh.0.len());
-                return splice(to_daily(rows, now), yh);
-            }
-            None => { eprintln!("{sym} {y}-{m:02} illisible : marché ignoré ce tour-ci"); return (vec![], vec![]); }
-        }
-    }
-    to_daily(rows, now)
+    for g in got[first..n.saturating_sub(2)].iter().flatten() { rows.extend(g.iter().cloned()); }
+    let recent_ok = got[n.saturating_sub(2)..].iter().all(|g| g.is_some());
+    let daily = if recent_ok {
+        for g in got[n.saturating_sub(2)..].iter().flatten() { rows.extend(g.iter().cloned()); }
+        to_daily(rows, now)
+    } else {
+        for g in got[n.saturating_sub(2)..].iter() { match g { Some(r) => rows.extend(r.iter().cloned()), None => break } }
+        let yh = to_daily(yahoo_hourly(live_sym), now);
+        eprintln!("{sym} mois récent illisible : fin complétée par Yahoo ({live_sym}, {} jours)", yh.0.len());
+        splice(to_daily(rows, now), yh)
+    };
+    if daily.0.len() < MIN_DAYS { eprintln!("{sym} : {} jours seulement, marché ignoré ce tour-ci", daily.0.len()); return (vec![], vec![]); }
+    daily
 }
+
+/// Jours d'historique continu nécessaires (rendement sur 250 jours + marge pour la volatilité).
+const MIN_DAYS: usize = 300;
 
 /// Clôtures journalières d'un marché (environ 20 mois pour les marchés Dukascopy, 1000 jours pour la crypto).
 pub fn fetch(m: &Market, now: i64, cache: &str) -> Daily {

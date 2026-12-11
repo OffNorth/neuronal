@@ -4,7 +4,7 @@
 Repères : sens au hasard, toujours acheteur."""
 import os, sys, numpy as np, pandas as pd, datetime as dt
 from .markets import MARKETS
-from .features import prepare, samples, MK
+from .features import prepare, samples, MK, H
 from . import model
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -25,13 +25,13 @@ def load_all():
 def trade(pred, S, ix, thr):
     pos = np.sign(pred) * (np.abs(pred) > thr)
     # même risque par trade : gain en écarts types (R) ; et en % du prix
-    R = pos * S['y'][ix] - np.abs(pos) * S['cost'][ix] / (S['vol'][ix] * 2)
+    R = pos * S['y'][ix] - np.abs(pos) * S['cost'][ix] / (S['vol'][ix] * np.sqrt(H))
     return pos, R
 
 def main():
     log = lambda s: print(s, flush=True)
     S = load_all(); year = pd.to_datetime(S['ts'], unit='s').year.values
-    log(f'{len(S["y"])} exemples · {len(MK)} marchés · {year.min()}–{year.max()}')
+    log(f'horizon {H} h · {len(S["y"])} exemples · {len(MK)} marchés · {year.min()}–{year.max()}')
     first = int(os.environ.get('FIRST', 2020)); rows = []
     for yr in range(first, year.max() + 1):
         tr = np.where(year < yr - 1)[0]; va = np.where(year == yr - 1)[0]; te = np.where(year == yr)[0]
@@ -49,9 +49,9 @@ def main():
         a = A[mid == k]
         if len(a): log(f'  {m:8s} {len(a):6d} trades · {a.mean():+.4f} R · t {a.mean() / (a.std() + 1e-9) * np.sqrt(len(a)):+.1f}')
     te = np.concatenate([r['te'] for r in rows]); rng = np.random.default_rng(0)
-    rnd = [(np.sign(rng.standard_normal(len(te))) * S['y'][te] - S['cost'][te] / (S['vol'][te] * 2)).mean() for _ in range(100)]
+    rnd = [(np.sign(rng.standard_normal(len(te))) * S['y'][te] - S['cost'][te] / (S['vol'][te] * np.sqrt(H))).mean() for _ in range(100)]
     log(f'Repères : sens au hasard {np.mean(rnd):+.4f} R (95 % : {np.percentile(rnd, 2.5):+.4f} à {np.percentile(rnd, 97.5):+.4f}) · '
-        f'toujours acheteur {(S["y"][te] - S["cost"][te] / (S["vol"][te] * 2)).mean():+.4f} R')
+        f'toujours acheteur {(S["y"][te] - S["cost"][te] / (S["vol"][te] * np.sqrt(H))).mean():+.4f} R')
 
 if __name__ == '__main__':
     main()

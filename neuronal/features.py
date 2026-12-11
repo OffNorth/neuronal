@@ -8,7 +8,8 @@ Cible : rendement de m entre t et t + H heures (dernière clôture ≤ t + H), e
 import numpy as np, pandas as pd
 from .markets import MARKETS
 
-SEQ, H, VOLWIN = 48, 4, 480  # 48 h d'historique, horizon 4 h, volatilité sur ≈ 20 jours de bougies
+import os
+SEQ, H, VOLWIN = 48, int(os.environ.get('H', 4)), 480  # 48 h d'historique, horizon H heures (4 par défaut ; le moteur Rust suppose 4), volatilité sur ≈ 20 jours de bougies
 MK = list(MARKETS)
 NSEQ, NCTX = 4, len(MK) * 3 + 4
 

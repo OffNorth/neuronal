@@ -60,7 +60,9 @@ def dukascopy(sym, y0):
 
 def main():
     y0 = int(sys.argv[1]) if len(sys.argv) > 1 else 2017
+    only = sys.argv[2].split(',') if len(sys.argv) > 2 else list(MARKETS)  # ex. : 2017 silver,eurusd
     for k, (src, sym, *_rest) in MARKETS.items():
+        if k not in only: continue
         rows = binance(sym, y0) if src == 'binance' else dukascopy(sym, y0)
         df = pd.DataFrame(rows, columns=['t', 'o', 'h', 'l', 'c', 'v']).drop_duplicates('t').sort_values('t')
         df.to_csv(os.path.join(ROOT, f'{k}-1h.csv.gz'), index=False)

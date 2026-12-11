@@ -1,0 +1,16 @@
+92724 exemples · 12 marchés · 2017–2026
+2020 · seuil 0.05 ·   3528 trades · +0.0046 R par trade · gagnants 51% · somme +16 R · corrélation prévision / réalité +0.054
+2021 · seuil 0.15 ·   1663 trades · +0.1265 R par trade · gagnants 57% · somme +210 R · corrélation prévision / réalité +0.070
+2022 · seuil 0.15 ·   1162 trades · -0.2342 R par trade · gagnants 48% · somme -272 R · corrélation prévision / réalité -0.025
+2023 · seuil 0.40 ·      6 trades · -0.2794 R par trade · gagnants 33% · somme -2 R · corrélation prévision / réalité +0.037
+2024 · seuil 0.15 ·    262 trades · +0.1595 R par trade · gagnants 62% · somme +42 R · corrélation prévision / réalité +0.027
+2025 · seuil 0.15 ·    626 trades · -0.0671 R par trade · gagnants 53% · somme -42 R · corrélation prévision / réalité +0.023
+2026 · seuil 0.15 ·    563 trades · -0.1609 R par trade · gagnants 49% · somme -91 R · corrélation prévision / réalité -0.011
+
+TOTAL : 7810 trades · -0.0177 R par trade · t -1.2 · années positives 3/7
+  btc        1490 trades · -0.0372 R · t -1.1
+  eth        1409 trades · +0.0022 R · t +0.1
+  sol        1159 trades · +0.0303 R · t +0.8
+  bnb        2041 trades · -0.0316 R · t -1.1
+  xrp        1711 trades · -0.0329 R · t -1.0
+Repères : sens au hasard -0.0842 R (95 % : -0.0915 à -0.0764) · toujours acheteur -0.0743 R

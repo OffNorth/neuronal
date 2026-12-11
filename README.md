@@ -1,1 +1,43 @@
-# neuronal
+# neuronal — IA neuronale de trading (paper trading seulement)
+
+Une IA qui décide toute seule, toutes les 4 heures (00, 04, 08, 12, 16, 20 h UTC), d'acheter ou de vendre 12 marchés :
+crypto (BTC, ETH, SOL, BNB, XRP), Nasdaq, S&P 500, Dow Jones, or, argent, pétrole, euro/dollar. Chaque position est
+fermée 4 heures plus tard. **Argent fictif uniquement** : aucune clé de plateforme, aucun ordre réel.
+
+## Le réseau
+- Mémoire (GRU) sur les 48 dernières bougies d'une heure du marché : rendement, amplitude, corps, volume.
+- Contexte : mouvements sur 1 h / 4 h / 24 h des 12 marchés, heure du jour, jour de la semaine.
+- Un « profil » appris par marché.
+- Sortie : mouvement prévu des 4 heures suivantes, en écarts types. Au-delà d'un seuil (choisi sur l'année
+  précédente), l'IA prend position ; taille = 0,5 % du capital pour un mouvement normal, au plus 3 × le capital.
+
+## Organisation
+| Partie | Langage | Rôle |
+|---|---|---|
+| `neuronal/history.py` | Python | historique 1 h (Binance, Dukascopy) |
+| `neuronal/research.py` | Python | test honnête année par année (réseaux entraînés seulement sur le passé, frais compris) |
+| `neuronal/train.py` | Python / PyTorch | entraînement final → `models/neuronal-weights.json` |
+| `engine/` | **Rust** | moteur en direct : cours, entrées, réseau, paper trading, Telegram |
+
+Le moteur Rust refait exactement les calculs de Python : `cargo test` compare ses entrées et prévisions à un fichier
+de référence produit par Python (`python3 -m neuronal.parity`) ; écart mesuré : 4·10⁻⁸.
+
+## Lancer
+```
+pip install -r requirements.txt
+python3 -m neuronal.history 2017       # long : Dukascopy limite le débit
+python3 -m neuronal.research           # résultats année par année
+python3 -m neuronal.train              # modèle final
+cd engine && cargo build --release
+./target/release/neuronal              # chaque heure ; --once pour un seul passage
+```
+Telegram (facultatif) : variables d'environnement `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID`.
+Réglages : `CAPITAL` (10000), `RISK_PCT` (0.5), `MAX_LEVERAGE` (3). État : `state/paper.json`.
+
+## Résultats (honnêtes)
+**Crypto seule (11/12/2026, les autres marchés pas encore téléchargés)** — `docs/research-crypto-2026-12-11.txt` :
+2020–2026, 7 810 trades, **−0,018 R par trade (t −1,2), 3 années positives sur 7**. C'est mieux que le hasard
+(−0,084 R, qui correspond surtout aux frais) parce que l'IA trade moins, mais **ce n'est pas un avantage** :
+sur la crypto seule, le réseau ne bat pas les frais.
+
+Le test avec les 12 marchés sera ajouté quand l'historique Dukascopy sera complet.

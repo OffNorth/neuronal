@@ -20,6 +20,10 @@ pub fn get(url: &str, tries: u32) -> Option<Vec<u8>> {
                 if let Ok(b) = r.body_mut().with_config().limit(50_000_000).read_to_vec() { return Some(b); }
             }
             Ok(r) if r.status() == 404 => return None,
+            Ok(r) if r.status() == 429 => { // trop de requêtes : attendre plus longtemps (Dukascopy)
+                std::thread::sleep(Duration::from_secs(30 * (k as u64 + 1)));
+                continue;
+            }
             _ => {}
         }
         std::thread::sleep(Duration::from_secs(2 * (k as u64 + 1)));

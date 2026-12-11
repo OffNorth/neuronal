@@ -59,7 +59,7 @@ fn duka_month(sym: &str, y: i64, m: u32, now: i64, cache: &str) -> Option<Vec<(i
         Ok(b) if done => Some(b),
         _ => {
             let url = format!("https://datafeed.dukascopy.com/datafeed/{sym}/{y}/{:02}/BID_candles_hour_1.bi5", m - 1);
-            let b = get(&url, 4);
+            let b = get(&url, 6);
             std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
             if let (Some(b), true) = (&b, done) {
                 let _ = std::fs::create_dir_all(cache);

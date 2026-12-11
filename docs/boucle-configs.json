@@ -73,5 +73,19 @@
  "cible relative aux autres marchés": {
   "MODEL": "mix",
   "TARGET": "xs"
+ },
+ "horizon 10 jours, autres graines (confirmation)": {
+  "MODEL": "mix",
+  "HZ": "10",
+  "SEED0": "100"
+ },
+ "horizon 10 jours, graines 200": {
+  "MODEL": "mix",
+  "HZ": "10",
+  "SEED0": "200"
+ },
+ "actuel, graines 200": {
+  "MODEL": "mix",
+  "SEED0": "200"
  }
 }

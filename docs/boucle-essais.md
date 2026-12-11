@@ -11,3 +11,10 @@ Test année par année 2016–2026, 11 marchés tradés, frais compris (5 résea
 | grand réseau 256-128-64 (macro + 100 marchés) | +0.86 | 9/11 | +0.11 | +0.97 | -1.11 |
 | très grand réseau 512-256-128 (macro + 100 marchés) | +0.88 | 9/11 | +0.15 | +0.97 | -0.81 |
 | mix grand réseau (macro + 100 marchés) | +0.86 | 9/11 | +0.03 | +0.97 | -1.08 |
+| actuel, autres graines (robustesse) | +1.12 | 9/11 | +0.71 | +0.97 | +1.99 |
+| petit réseau 32-16 | +1.09 | 9/11 | +0.73 | +0.97 | +1.63 |
+| plus régularisé (dropout .4, wd .1) | +1.13 | 9/11 | +0.71 | +0.97 | +2.18 |
+| sans contexte multi-marchés | +1.13 | 9/11 | +0.86 | +0.97 | +2.42 |
+| horizon 10 jours | +1.18 | 9/11 | +0.83 | +0.97 | +2.71 |
+| horizon 20 jours | +1.14 | 9/11 | +0.67 | +0.97 | +2.23 |
+| cible relative aux autres marchés | +1.04 | 9/11 | +0.49 | +0.97 | +1.32 |

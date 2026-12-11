@@ -1,0 +1,57 @@
+Intraday — frais compris ; seul « 2022–2026 » (hors échantillon) compte.
+
+1. Momentum intraday : dernière heure dans le sens de la matinée (indices)
+    2009/12–2021 :   6706 trades · brut   -0.3 pb · frais  3.0 pb · Sharpe -2.22 · t -11.0 · années + 1/10
+    2022–2026    :   3666 trades · brut   +0.4 pb · frais  3.0 pb · Sharpe -1.61 · t  -5.3 · années + 0/5
+2a. Acheteur la nuit 16 h → 9 h NY (indices)
+    2009/12–2021 :   6207 trades · brut   +4.0 pb · frais  3.0 pb · Sharpe +0.15 · t  +0.8 · années + 5/10
+    2022–2026    :   3666 trades · brut   +1.9 pb · frais  3.0 pb · Sharpe -0.19 · t  -0.7 · années + 3/5
+2b. Acheteur en journée 9 h → 16 h NY (indices) — repère
+    2009/12–2021 :   6210 trades · brut   +2.2 pb · frais  3.0 pb · Sharpe -0.36 · t  -1.9 · années + 4/10
+    2022–2026    :   3666 trades · brut   +1.6 pb · frais  3.0 pb · Sharpe -0.44 · t  -1.6 · années + 1/5
+3. Tournant du mois (indices + or)
+    2009/12–2021 :   1916 trades · brut   +8.4 pb · frais  0.8 pb · Sharpe +0.42 · t  +2.2 · années + 10/13
+    2022–2026    :    940 trades · brut   +7.0 pb · frais  0.8 pb · Sharpe +0.39 · t  +1.4 · années + 3/5
+4. Cassure de la fourchette asiatique à Londres (euro, or, argent)
+    2009/12–2021 :   8656 trades · brut   -0.5 pb · frais  4.5 pb · Sharpe -1.29 · t  -5.7 · années + 1/13
+    2022–2026    :   3216 trades · brut   +1.2 pb · frais  4.6 pb · Sharpe -0.92 · t  -2.4 · années + 0/5
+5a. Après un choc 1 h > 3σ : retour sur 4 h (10 marchés)
+    2009/12–2021 :   6754 trades · brut   +1.4 pb · frais  6.2 pb · Sharpe -1.25 · t  -5.5 · années + 2/13
+    2022–2026    :   5754 trades · brut   +1.2 pb · frais  7.7 pb · Sharpe -0.95 · t  -3.6 · années + 0/5
+5b. Après un choc 1 h > 3σ : suite sur 4 h (10 marchés)
+    2009/12–2021 :   6754 trades · brut   -1.4 pb · frais  6.2 pb · Sharpe -0.65 · t  -3.4 · années + 4/13
+    2022–2026    :   5754 trades · brut   -1.2 pb · frais  7.7 pb · Sharpe -1.18 · t  -4.1 · années + 0/5
+    → sens choisi sur 2009–2021 : suite
+    heures choisies (UTC, sur 2017–2021) : [14, 22, 23]
+6. Crypto : acheteur seulement aux 3 meilleures heures UTC
+    2009/12–2021 :   6343 trades · brut  +22.0 pb · frais 22.0 pb · Sharpe +0.01 · t  -0.3 · années + 3/5
+    2022–2026    :   8975 trades · brut   -0.2 pb · frais 22.4 pb · Sharpe -3.05 · t -16.8 · années + 0/5
+7a. Grosse nuit sur indices : suite 10 h → 16 h
+    2009/12–2021 :    468 trades · brut   +6.4 pb · frais  3.0 pb · Sharpe +0.30 · t  +1.5 · années + 6/10
+    2022–2026    :    321 trades · brut  -26.4 pb · frais  3.0 pb · Sharpe -1.21 · t  -4.4 · années + 0/5
+7b. Grosse nuit sur indices : retour 10 h → 16 h
+    2009/12–2021 :    468 trades · brut   -6.4 pb · frais  3.0 pb · Sharpe -0.61 · t  -3.0 · années + 3/10
+    2022–2026    :    321 trades · brut  +26.4 pb · frais  3.0 pb · Sharpe +0.94 · t  +3.3 · années + 5/5
+    → sens choisi sur 2012–2021 : suite
+
+Résumé hors échantillon 2022–2026 (frais compris) :
+  momentum intraday (dernière heure, indices) Sharpe -1.61 · t  -5.3 · années + 0/5 · 3666 trades
+  nuit acheteur (indices)                    Sharpe -0.19 · t  -0.7 · années + 3/5 · 3666 trades
+  journée acheteur (indices)                 Sharpe -0.44 · t  -1.6 · années + 1/5 · 3666 trades
+  tournant du mois                           Sharpe +0.39 · t  +1.4 · années + 3/5 · 940 trades
+  cassure de Londres                         Sharpe -0.92 · t  -2.4 · années + 0/5 · 3216 trades
+  choc 1 h (suite)                           Sharpe -1.18 · t  -4.1 · années + 0/5 · 5754 trades
+  heures crypto                              Sharpe -3.05 · t -16.8 · années + 0/5 · 8975 trades
+  grosse nuit (suite)                        Sharpe -1.21 · t  -4.4 · années + 0/5 · 321 trades
+
+real	0m32.087s
+user	0m30.690s
+sys	0m0.881s
+
+Contrôle « grosse nuit » avec sens choisi chaque année sur les années d'avant (sans regarder le futur) :
+  regard 2 ans : années + 8/13, t +0.27 ; 2022–2026 t +0.65
+  regard 3 ans : années + 9/13, t +1.50 ; 2022–2026 t +0.65
+  → l'effet a changé de sens vers 2022 ; non exploitable de façon fiable.
+
+Conclusion : aucun effet intraday ne passe frais compris hors échantillon. Seul le tournant du mois reste positif
+(Sharpe +0.39, t +1.4, 3/5 ans ; 10/13 ans avant) : faible, à surveiller, pas activé.

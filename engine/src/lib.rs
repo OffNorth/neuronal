@@ -6,3 +6,4 @@ pub mod live;
 pub mod markets;
 pub mod news;
 pub mod swing;
+pub mod tom;

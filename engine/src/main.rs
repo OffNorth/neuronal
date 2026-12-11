@@ -2,7 +2,7 @@
 //! Chaque heure : si la journée d'hier n'est pas encore décidée, lit les clôtures journalières ; décide quand tous les
 //! marchés attendus ont leur clôture d'hier (crypto tous les jours, autres en semaine), au plus tard à 06 h UTC.
 //! Telegram (facultatif) : variables d'environnement TELEGRAM_TOKEN et TELEGRAM_CHAT_ID.
-use neuronal::{book, http, live, markets::MARKETS, news, swing::{self, Model}};
+use neuronal::{book, http, live, markets::MARKETS, news, swing::{self, Model}, tom};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
@@ -16,6 +16,8 @@ fn tg(text: &str) {
         eprintln!("Telegram indisponible : {e}");
     }
 }
+
+fn env_f(k: &str, d: f64) -> f64 { std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d) }
 
 fn arg(name: &str, default: &str) -> String {
     let a: Vec<String> = std::env::args().collect();
@@ -50,12 +52,18 @@ fn main() {
             if missing.is_empty() || t >= d + 86400 + 6 * 3600 {
                 let rows = swing::assemble(&model, &series);
                 let msg = book::step(&mut st, &model, &rows, &s, d);
+                // compte à part « tournant du mois » (S&P 500 + Nasdaq 100)
+                let tom_path = std::path::Path::new(&state_path).with_file_name("tom.json").to_string_lossy().to_string();
+                let tom_s = book::Settings { capital: env_f("TOM_CAPITAL", s.capital), ..book::Settings::from_env() };
+                let mut ts = book::load(&tom_path, &tom_s, t);
+                let tom_msg = tom::step(&mut ts, &rows, &tom_s, env_f("TOM_RISK_PCT", 0.5), d);
+                if let Err(e) = book::save(&tom_path, &ts) { eprintln!("état tournant du mois non enregistré : {e}"); }
                 let late = if missing.is_empty() { String::new() } else { format!("\nsans clôture d'hier (position gardée) : {}", missing.join(", ")) };
                 if let Err(e) = book::save(&state_path, &st) { eprintln!("état non enregistré : {e}"); }
                 let closes: Vec<(usize, f64)> = rows.iter().filter_map(|(k, v)| v.last().map(|r| (*k, r.close))).collect();
                 let news_path = std::path::Path::new(&state_path).with_file_name("news.jsonl");
                 let obs = news::observe(&model.markets, &closes, d, &news_path.to_string_lossy());
-                tg(&format!("🤖 <b>IA règle + ajustement</b>\n{msg}{late}{obs}"));
+                tg(&format!("🤖 <b>IA règle + ajustement</b>\n{msg}{late}{tom_msg}{obs}"));
             } else {
                 println!("{} : en attente des clôtures de {}", book::ymd(d), missing.join(", "));
             }

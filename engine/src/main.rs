@@ -10,6 +10,7 @@ fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(
 fn tg(text: &str) {
     println!("{text}");
     let (Ok(tok), Ok(chat)) = (std::env::var("TELEGRAM_TOKEN"), std::env::var("TELEGRAM_CHAT_ID")) else { return };
+    if tok.is_empty() || chat.is_empty() { return }
     let url = format!("https://api.telegram.org/bot{tok}/sendMessage");
     if let Err(e) = http::post_form(&url, &[("chat_id", &chat), ("text", text), ("parse_mode", "HTML"), ("disable_web_page_preview", "true")]) {
         eprintln!("Telegram indisponible : {e}");
@@ -29,8 +30,10 @@ fn main() {
         Err(e) => { eprintln!("modèle introuvable ({e}) : lancer d'abord python3 -m neuronal.swing_train"); std::process::exit(1) }
     };
     let s = book::Settings::from_env();
-    tg(&format!("🤖 IA « règle + ajustement » démarrée (paper, Rust) · modèle du {} · {} marchés · 1 décision par jour",
-        model.date, model.markets.len()));
+    if !once || !std::path::Path::new(&state_path).exists() { // en --once (GitHub Actions), seulement au tout premier passage
+        tg(&format!("🤖 IA « règle + ajustement » démarrée (paper, Rust) · modèle du {} · {} marchés · 1 décision par jour",
+            model.date, model.markets.len()));
+    }
     loop {
         let t = now();
         let d = t.div_euclid(86400) * 86400 - 86400; // hier

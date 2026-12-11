@@ -54,3 +54,11 @@ journaliers pour le mois en cours). Si Dukascopy ne livre pas le mois en cours, 
 (contrats à terme), raccordée sur le dernier jour commun pour éviter un saut de prix.
 Telegram (facultatif) : variables d'environnement `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID`.
 Réglages : `CAPITAL` (10000), `RISK_PCT` (0.2), `MAX_LEVERAGE` (3). État : `state/swing.json` ; cache Dukascopy : `state/cache/`.
+
+## Paper trading automatique (GitHub Actions, gratuit)
+Le workflow `.github/workflows/paper.yml` fait un passage par jour à 06:23 UTC (rattrapage à 09:23) une fois la PR
+fusionnée dans `main`. Le carnet paper (`state/swing.json`) et les notes des news (`state/news.jsonl`) sont gardés sur
+la branche `paper-state` (un commit par jour, historique complet). Secrets à ajouter dans
+Settings → Secrets and variables → Actions : `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, et `ANTHROPIC_API_KEY` (news, en
+observation seulement). Premier lancement : onglet Actions → « Paper trading IA » → Run workflow.
+Évaluer les news plus tard : `git fetch origin paper-state && git checkout origin/paper-state -- state && python3 -m neuronal.news_eval`.

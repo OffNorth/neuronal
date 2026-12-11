@@ -50,7 +50,7 @@ pub type Score = (String, f64, f64, String);
 
 /// Demande les notes à Claude. Err avec la raison si la clé manque, si l'API refuse ou si la réponse est inutilisable.
 pub fn score(news: &[(String, Vec<String>)]) -> Result<Vec<Score>, String> {
-    let key = std::env::var("ANTHROPIC_API_KEY").map_err(|_| "ANTHROPIC_API_KEY absente".to_string())?;
+    let key = std::env::var("ANTHROPIC_API_KEY").ok().filter(|k| !k.is_empty()).ok_or_else(|| "ANTHROPIC_API_KEY absente".to_string())?;
     let model = std::env::var("NEWS_MODEL").unwrap_or_else(|_| "claude-opus-5-5".into());
     let mut text = String::new();
     for (id, hs) in news {
@@ -95,7 +95,7 @@ pub fn parse(v: &Value) -> Result<Vec<Score>, String> {
 /// Passage quotidien : titres → notes → une ligne JSON par marché ajoutée à `path` (avec le jour et le dernier prix).
 /// Retourne un court résumé pour Telegram.
 pub fn observe(markets: &[usize], closes: &[(usize, f64)], day: i64, path: &str) -> String {
-    if std::env::var("ANTHROPIC_API_KEY").is_err() { return String::new(); }
+    if std::env::var("ANTHROPIC_API_KEY").map_or(true, |k| k.is_empty()) { return String::new(); }
     let news: Vec<(String, Vec<String>)> = markets.iter().map(|&k| (MARKETS[k].id.to_string(), headlines(MARKETS[k].id))).collect();
     match score(&news) {
         Ok(sc) => {

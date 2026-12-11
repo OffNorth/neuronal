@@ -51,6 +51,7 @@ def build():
     D = pd.concat(rows, ignore_index=True)
     if os.environ.get('CTX', '1') == '1':  # contexte : tendance moyenne de tous les marchés ce jour-là
         for c in ['m5', 'm20', 'm120']: D['all_' + c] = D.groupby('day')[c].transform('mean')
+    if os.environ.get('TARGET') == 'xs': D['y'] = D.y - D.groupby('day').y.transform('mean')  # relatif aux autres marchés
     D['dow'] = pd.to_datetime(D.day, unit='s').dt.dayofweek
     D['year'] = pd.to_datetime(D.day, unit='s').dt.year
     return D.replace([np.inf, -np.inf], np.nan).dropna(subset=['vol', 'nxt']).reset_index(drop=True)
@@ -80,10 +81,33 @@ def fit_mlp(X, m, y, Xv, mv, yv, seed):
     net.load_state_dict(state); net.eval()
     return lambda Z, mm: net(T(Z), torch.tensor(mm)).detach().numpy()
 
+def fit_pos(X, m, y, Xv, mv, yv, seed):
+    """Réseau qui sort directement une position (−1…+1), entraîné à maximiser le ratio gain / risque (pas à prévoir)."""
+    torch.manual_seed(seed); net = MLP(X.shape[1], len(MARKETS)); opt = torch.optim.AdamW(net.parameters(), 3e-4, weight_decay=1e-2)
+    T = lambda a: torch.tensor(a, dtype=torch.float32)
+    X, y, Xv, yv, m, mv = T(X), T(y), T(Xv), T(yv), torch.tensor(m), torch.tensor(mv)
+    sh = lambda p, r: (p * r).mean() / ((p * r).std() + 1e-6)
+    best, state, bad = -1e9, None, 0; rng = np.random.default_rng(seed)
+    for ep in range(60):
+        net.train()
+        for b in np.array_split(rng.permutation(len(y)), max(1, len(y) // 1024)):
+            opt.zero_grad(); l = -sh(torch.tanh(net(X[b], m[b])), y[b]); l.backward(); opt.step()
+        net.eval()
+        with torch.no_grad(): lv = sh(torch.tanh(net(Xv, mv)), yv).item()
+        if lv > best + 1e-5: best, state, bad = lv, {k: v.clone() for k, v in net.state_dict().items()}, 0
+        else:
+            bad += 1
+            if bad >= 6: break
+    net.load_state_dict(state); net.eval()
+    return lambda Z, mm: torch.tanh(net(T(Z), torch.tensor(mm))).detach().numpy()
+
 def model_preds(D, tr, va, te, kind, seeds):
     Xa = D[FEATS].fillna(0).values.astype(np.float32); m = D.mid.values; y = D.y.values
     ok = lambda ix: ix[np.isfinite(y[ix])]
     tr, va = ok(tr), ok(va)
+    if kind == 'mix':  # ensemble : réseaux + arbres, chaque prévision ramenée à la même échelle
+        a = model_preds(D, tr, va, te, 'mlp', seeds); b = model_preds(D, tr, va, te, 'gbm', seeds)
+        return a[0] / a[1].std() + b[0] / b[1].std(), a[1] / a[1].std() + b[1] / b[1].std(), a[2]
     if kind == 'gbm':
         from sklearn.ensemble import HistGradientBoostingRegressor
         Xm = np.c_[m, Xa]
@@ -93,7 +117,8 @@ def model_preds(D, tr, va, te, kind, seeds):
     if kind == 'lin':
         from sklearn.linear_model import Ridge
         r = Ridge(10.0).fit(Xa[tr], y[tr]); return r.predict(Xa[te]), r.predict(Xa[va]), va
-    s0 = int(os.environ.get('SEED0', 0)); fs = [fit_mlp(Xa[tr], m[tr], y[tr], Xa[va], m[va], y[va], s0 + s) for s in range(seeds)]
+    s0 = int(os.environ.get('SEED0', 0)); fit = fit_pos if kind == 'pos' else fit_mlp
+    fs = [fit(Xa[tr], m[tr], y[tr], Xa[va], m[va], y[va], s0 + s) for s in range(seeds)]
     return np.mean([f(Xa[te], m[te]) for f in fs], 0), np.mean([f(Xa[va], m[va]) for f in fs], 0), va
 
 def pnl(D, ix, pos):
@@ -112,12 +137,19 @@ def main():
     D = build(); FEATS = [c for c in D.columns if c.startswith(('m', 'all_', 'vr', 'dd', 'up')) and c != 'mid']
     kind = os.environ.get('MODEL', 'mlp'); seeds = int(os.environ.get('SEEDS', 5)); first = int(os.environ.get('FIRST', 2016))
     print(f'{len(D)} jours-marchés · {D.mid.nunique()} marchés · {D.year.min()}–{D.year.max()} · modèle {kind} · horizon {HZ} j', flush=True)
-    res = {k: [] for k in ['IA', 'IA + tendance 1 mois', 'acheteur + tendance 1 mois', 'acheteur', 'tendance 12 mois', 'tendance 1 mois', 'hasard']}
+    res = {k: [] for k in ['IA', 'IA + tendance 1 mois', 'règle + ajustement IA', 'règle + ajustement IA ×1', 'placebo (ajustement mélangé)', 'acheteur + tendance 1 mois', 'acheteur', 'tendance 12 mois', 'tendance 1 mois', 'hasard']}
     for yr in range(first, D.year.max() + 1):
         tr = np.where(D.year < yr - 1)[0]; va = np.where(D.year == yr - 1)[0]; te = np.where(D.year == yr)[0]
         pt, pv, va2 = model_preds(D, tr, va, te, kind, seeds)
         sc = np.std(pv) + 1e-9  # position = prévision / dispersion sur l'année d'avant, bornée à ±1
-        pa = np.clip(pt / sc / 2, -1, 1); res['IA'].append(pnl(D, te, pa))
+        pa = pt if kind == 'pos' else np.clip(pt / sc / 2, -1, 1); res['IA'].append(pnl(D, te, pa))
+        base = (1 + np.sign(D.m20.values[te])) / 2
+        mv = pd.Series(pv).groupby(D.mid.values[va2]).mean(); dm = pt - D.mid.iloc[te].map(mv).fillna(0).values  # sans le biais acheteur
+        adj = np.clip(dm / sc / 2, -1, 1)
+        res['règle + ajustement IA'].append(pnl(D, te, np.clip(base + 0.5 * adj, -1, 1.5)))
+        res['règle + ajustement IA ×1'].append(pnl(D, te, np.clip(base + adj, -1, 2)))
+        noise = np.random.default_rng(yr + 7).permutation(adj)  # placebo : mêmes ajustements, mélangés au hasard
+        res['placebo (ajustement mélangé)'].append(pnl(D, te, np.clip(base + 0.5 * noise, -1, 1.5)))
         res['IA + tendance 1 mois'].append(pnl(D, te, (pa + np.sign(D.m20.values[te])) / 2))
         res['acheteur + tendance 1 mois'].append(pnl(D, te, (1 + np.sign(D.m20.values[te])) / 2))
         res['acheteur'].append(pnl(D, te, np.ones(len(te))))
@@ -131,6 +163,9 @@ def main():
         d = pd.concat(v); s, port = sharpe(d)
         yrs = port.groupby(pd.to_datetime(port.index, unit='s').year).sum()
         print(f'  {k:27s} {s:+.2f} · années positives {(yrs > 0).sum()}/{len(yrs)}')
+    a = sharpe(pd.concat(res['règle + ajustement IA']))[1]; b = sharpe(pd.concat(res['acheteur + tendance 1 mois']))[1]
+    df = (a / a.std() - b / b.std()).dropna()
+    print(f'Écart ajustement IA − règle seule : t = {df.mean() / df.std() * np.sqrt(len(df)):+.2f} (au-delà de +2 : probablement réel)')
     d = pd.concat(res['IA']); print('IA par marché (Sharpe) :')
     for k, m in enumerate(MARKETS):
         x = d[d.mid == k].g

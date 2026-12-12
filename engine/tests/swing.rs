@@ -54,7 +54,7 @@ fn memes_entrees_et_positions_que_python() {
 fn carnet_paper() {
     let (m, f) = (model(), fixture());
     let rows = assemble(&m, &series(&f));
-    let s = book::Settings { capital: 10000.0, risk_pct: 0.2, max_lev: 3.0 };
+    let s = book::Settings { capital: 10000.0, risk_pct: 0.2, max_lev: 3.0, band: 0.0 };
     let mut st = book::load("/nonexistent", &s, 0);
     let last = rows.values().map(|r| r.last().unwrap().day).max().unwrap();
     // jour J−1 : ouvre ; jour J : solde et réajuste ; rejouer J ne change rien

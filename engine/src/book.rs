@@ -24,11 +24,13 @@ pub struct State {
     #[serde(default)] pub curve: Vec<(i64, f64)>,
 }
 
-pub struct Settings { pub capital: f64, pub risk_pct: f64, pub max_lev: f64 }
+/// band : bande anti-frais — on ne retouche pas une position tant que le montant voulu reste à moins de band × lui-même du montant
+/// tenu (même sens). 0,25 par défaut (docs/research-bande-ia-2026-12-12.txt : frais −37 pb/an, Sharpe +1,31 → +1,36) ; BAND=0 la coupe.
+pub struct Settings { pub capital: f64, pub risk_pct: f64, pub max_lev: f64, pub band: f64 }
 impl Settings {
     pub fn from_env() -> Settings {
         let f = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        Settings { capital: f("CAPITAL", 10000.0), risk_pct: f("RISK_PCT", 0.2), max_lev: f("MAX_LEVERAGE", 3.0) }
+        Settings { capital: f("CAPITAL", 10000.0), risk_pct: f("RISK_PCT", 0.2), max_lev: f("MAX_LEVERAGE", 3.0), band: f("BAND", 0.25).max(0.0) }
     }
 }
 
@@ -62,6 +64,11 @@ pub fn money(x: f64) -> String {
 
 /// Décision du jour `d` : solde les positions sur les nouvelles clôtures, puis fixe les nouvelles positions.
 /// Un marché sans nouvelle clôture (week-end, jour férié, données en retard) garde sa position. Retourne le message.
+/// Montant à tenir : le montant actuel s'il est assez proche du montant voulu (même sens, écart ≤ band × voulu), sinon le voulu.
+pub fn keep_or(marked: f64, target: f64, band: f64) -> f64 {
+    if band > 0.0 && marked != 0.0 && target != 0.0 && marked.signum() == target.signum() && (target - marked).abs() <= band * target.abs() { marked } else { target }
+}
+
 pub fn step(st: &mut State, model: &Model, rows: &HashMap<usize, Vec<Row>>, s: &Settings, d: i64) -> String {
     let before = st.equity;
     let mut plan = vec![]; // (marché, montant actuel réévalué, cible, ligne, décision)
@@ -84,6 +91,7 @@ pub fn step(st: &mut State, model: &Model, rows: &HashMap<usize, Vec<Row>>, s: &
     if gross > s.max_lev * st.equity { let k = (s.max_lev * st.equity - others).max(0.0) / (gross - others); targets.iter_mut().for_each(|t| *t *= k); }
     let mut lines = vec![];
     for ((mid, marked, w, r, dec), t) in plan.iter().zip(&targets) {
+        let t = &keep_or(*marked, *t, s.band);
         let fee = (t - marked).abs() * MARKETS[*mid].cost / 2.0;
         st.equity -= fee; st.fees += fee;
         let id = MARKETS[*mid].id;
@@ -97,4 +105,18 @@ pub fn step(st: &mut State, model: &Model, rows: &HashMap<usize, Vec<Row>>, s: &
     let tot_pct = (st.equity / st.start - 1.0) * 100.0;
     format!("📅 <b>{}</b> · capital {} ({day_pct:+.2} % sur la journée, {tot_pct:+.2} % depuis le début, frais {})\n<pre>{}</pre>",
         ymd(d), money(st.equity), money(st.fees), if lines.is_empty() { "aucune nouvelle clôture".to_string() } else { lines.join("\n") })
+}
+
+#[cfg(test)]
+mod band_tests {
+    use super::keep_or;
+    #[test]
+    fn bande_anti_frais() {
+        assert_eq!(keep_or(1000.0, 1200.0, 0.25), 1000.0, "écart 17 % du voulu : on garde");
+        assert_eq!(keep_or(1000.0, 1500.0, 0.25), 1500.0, "écart 33 % : on retouche");
+        assert_eq!(keep_or(1000.0, -1000.0, 0.25), -1000.0, "changement de sens : toujours");
+        assert_eq!(keep_or(1000.0, 0.0, 0.25), 0.0, "sortie : toujours");
+        assert_eq!(keep_or(0.0, 500.0, 0.25), 500.0, "entrée : toujours");
+        assert_eq!(keep_or(1000.0, 1100.0, 0.0), 1100.0, "BAND=0 : comme avant");
+    }
 }

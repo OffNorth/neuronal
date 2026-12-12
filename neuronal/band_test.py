@@ -58,7 +58,7 @@ def sharpe(s):
 
 def main():
     d = oos_positions()
-    d.to_parquet('/tmp/band_oos.parquet') if os.environ.get('SAVE') else None
+    d.to_pickle(os.environ['SAVE']) if os.environ.get('SAVE') else None
     res = {}
     for col, name in [('ai', 'règle + ajustement IA'), ('rule', 'règle seule')]:
         for b in BANDS:

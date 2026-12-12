@@ -1,0 +1,17 @@
+Bande anti-frais avec l'IA — 12/12/2026 (MODEL=mix SEEDS=5 python3 -m neuronal.band_test)
+Positions hors échantillon 2016–2026 (réentraînement chaque année) rejouées dans un carnet en dollars comme engine/src/book.rs :
+montant = position × 0,2 % / vol, dérive avec le prix, frais = montant échangé × coût/2 ; bande = écart relatif toléré avant de retoucher.
+
+Carnet en dollars, positions hors échantillon 2016–2026 (frais compris) :
+  IA    bande 0.00 · Sharpe +1.31 (2022–26 +1.09) · années + 9/11 · frais  1.0 % des mouvements · frais/an 189.1 pb du capital · écart vs sans bande t +nan
+  IA    bande 0.10 · Sharpe +1.33 (2022–26 +1.11) · années + 9/11 · frais  1.0 % des mouvements · frais/an 174.3 pb du capital · écart vs sans bande t +1.61
+  IA    bande 0.25 · Sharpe +1.36 (2022–26 +1.14) · années + 9/11 · frais  0.8 % des mouvements · frais/an 152.2 pb du capital · écart vs sans bande t +1.34
+  IA    bande 0.50 · Sharpe +1.31 (2022–26 +1.07) · années + 9/11 · frais  0.8 % des mouvements · frais/an 134.9 pb du capital · écart vs sans bande t -1.18
+  règle bande 0.00 · Sharpe +1.13 (2022–26 +0.78) · années + 9/11 · frais  0.7 % des mouvements · frais/an 115.7 pb du capital · écart vs sans bande t +nan
+  règle bande 0.10 · Sharpe +1.15 (2022–26 +0.80) · années + 9/11 · frais  0.7 % des mouvements · frais/an 107.7 pb du capital · écart vs sans bande t -0.06
+  règle bande 0.25 · Sharpe +1.17 (2022–26 +0.85) · années + 9/11 · frais  0.6 % des mouvements · frais/an 104.6 pb du capital · écart vs sans bande t +1.61
+  règle bande 0.50 · Sharpe +1.16 (2022–26 +0.84) · années + 9/11 · frais  0.6 % des mouvements · frais/an 103.9 pb du capital · écart vs sans bande t +1.69
+
+Conclusion : avec l'IA, la bande 0,25 fait économiser ≈ 37 pb de frais par an (189 → 152) et Sharpe +1,31 → +1,36
+(2022–26 +1,09 → +1,14), mais l'écart n'est pas significatif (t +1,3). Bande 0,5 : moins de frais mais Sharpe pire (t −1,2) :
+l'ajustement de l'IA bouge plus que la règle seule, retarder ses changements coûte. Bien moins net que sur la crypto règle seule.

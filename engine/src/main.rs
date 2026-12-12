@@ -52,6 +52,9 @@ fn main() {
             if missing.is_empty() || t >= d + 86400 + 6 * 3600 {
                 let rows = swing::assemble(&model, &series);
                 let msg = book::step(&mut st, &model, &rows, &s, d);
+                // interface « réseau » du site : poids des réseaux + entrées et détail de la décision de chaque marché
+                let viz_path = std::path::Path::new(&state_path).with_file_name("net.json").to_string_lossy().to_string();
+                if let Err(e) = neuronal::viz::write(&viz_path, &model, &rows, d) { eprintln!("net.json non enregistré : {e}"); }
                 // compte à part « tournant du mois » (S&P 500 + Nasdaq 100)
                 let tom_path = std::path::Path::new(&state_path).with_file_name("tom.json").to_string_lossy().to_string();
                 let tom_s = book::Settings { capital: env_f("TOM_CAPITAL", s.capital), ..book::Settings::from_env() };

@@ -71,7 +71,7 @@ jobs:
       - name: Sauvegarder la mémoire sur la branche paper-state
         run: |
           tmp="$RUNNER_TEMP/state"; mkdir -p "$tmp"
-          for f in swing.json tom.json news.jsonl; do [ -f "state/$f" ] && mv "state/$f" "$tmp/"; done
+          for f in swing.json tom.json news.jsonl net.json; do [ -f "state/$f" ] && mv "state/$f" "$tmp/"; done
           [ -f "$tmp/swing.json" ] || { echo "rien à sauvegarder"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -81,7 +81,7 @@ jobs:
             git checkout -q --orphan paper-state && git rm -rq --cached .
           fi
           mkdir -p state && cp "$tmp"/* state/
-          git add -f state/swing.json $(for f in tom.json news.jsonl; do [ -f state/$f ] && echo state/$f; done)
+          git add -f state/swing.json $(for f in tom.json news.jsonl net.json; do [ -f state/$f ] && echo state/$f; done)
           git diff --cached --quiet && { echo "pas de changement"; exit 0; }
           git commit -qm "paper : $(date -u +%F)"
           git push -q origin paper-state

@@ -53,7 +53,7 @@ Sources : Binance (crypto) ; Dukascopy (autres, même source qu'à l'entraîneme
 journaliers pour le mois en cours). Si Dukascopy ne livre pas le mois en cours, la fin est complétée par Yahoo
 (contrats à terme), raccordée sur le dernier jour commun pour éviter un saut de prix.
 Telegram (facultatif) : variables d'environnement `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID`.
-Réglages : `CAPITAL` (10000), `RISK_PCT` (0.2), `MAX_LEVERAGE` (3). État : `state/swing.json` ; cache Dukascopy : `state/cache/`.
+Réglages : `CAPITAL` (10000), `RISK_PCT` (0.2), `MAX_LEVERAGE` (3), `BAND` (0,25 : on garde la position tant que la cible reste du même signe et à ±25 % d'elle — moins de frais, voir `docs/research-bande-ia-2026-12-12.txt` ; 0 = désactivé). État : `state/swing.json` ; cache Dukascopy : `state/cache/`.
 
 
 ## Compte à part « tournant du mois » (paper)

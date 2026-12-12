@@ -52,10 +52,30 @@ pub fn parse_bi5(raw: &[u8], base: i64, div: f64) -> Vec<(i64, f64, f64, f64, f6
 /// Bougies 1 h Dukascopy d'un mois (index 0-11 dans l'adresse) ; cache disque pour les mois finis depuis plus de 2 jours.
 type Bar = (i64, f64, f64, f64, f64, f64);
 
+/// Budget de téléchargement Dukascopy (minutes depuis le lancement, env DUKA_BUDGET_MIN, 35 par défaut). Dukascopy
+/// freine fortement les serveurs GitHub : sans limite, le passage dépasse l'heure et s'arrête sans rien enregistrer.
+/// Une fois le budget épuisé, seuls les fichiers déjà en cache sont lus ; le cache se remplit d'un passage à l'autre.
+static BUDGET_START: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// Démarre le budget de téléchargement (appelé au début de chaque passage).
+pub fn start_budget() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    BUDGET_START.store(now, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn out_of_time() -> bool {
+    let t0 = BUDGET_START.load(std::sync::atomic::Ordering::Relaxed);
+    if t0 == 0 { return false; }
+    let min: f64 = std::env::var("DUKA_BUDGET_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(35.0);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    (now - t0) as f64 > min * 60.0
+}
+
 /// Lecture avec cache disque : Ok(Some(octets)), Ok(None) si le fichier n'existe pas (404), Err si échec réseau.
 /// `keep` : la réponse est définitive (période terminée) et peut être gardée ; un 404 gardé devient un fichier vide.
 fn cached(url: &str, path: &str, keep: bool) -> Result<Option<Vec<u8>>, ()> {
     if keep { if let Ok(b) = std::fs::read(path) { return Ok(if b.is_empty() { None } else { Some(b) }); } }
+    if out_of_time() { return Err(()); } // budget dépassé : le reste sera téléchargé au passage suivant
     let r = crate::http::fetch(url, 6);
     std::thread::sleep(std::time::Duration::from_secs(3)); // Dukascopy limite le débit
     if let (Ok(b), true) = (&r, keep) {

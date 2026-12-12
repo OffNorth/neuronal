@@ -41,6 +41,7 @@ fn main() {
         let d = t.div_euclid(86400) * 86400 - 86400; // hier
         let mut st = book::load(&state_path, &s, t);
         if st.last_day < d {
+            live::start_budget();
             let series: Vec<(usize, Vec<i64>, Vec<f64>)> = model.markets.iter().map(|&k| {
                 let (days, c) = live::fetch(&MARKETS[k], t, &cache);
                 (k, days, c)

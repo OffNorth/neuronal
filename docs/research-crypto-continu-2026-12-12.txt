@@ -1,0 +1,56 @@
+Crypto en continu (décider chaque heure au lieu d'une fois par jour) — 12/12/2026, python3 -m neuronal.crypto_cont [more|more2]
+5 cryptos, bougies 1 h Binance, frais du moteur (0,05–0,06 % par côté), position = poids × 2 % / vol quotidienne. Règle seule (sans l'ajustement IA).
+
+=== 1. Balayage (réglages choisis sur 2018–21)
+Acheteur toujours                            2018–21 Sharpe +1.11 (3/4 ans) | 2022–26 Sharpe +0.35 · total    +61 % · frais    2 % · années + 3/5 · rotation     7×/an
+Règle 20 j, 1 fois/jour à 00 h UTC (actuel)  2018–21 Sharpe +1.77 (3/4 ans) | 2022–26 Sharpe +0.62 · total    +63 % · frais   10 % · années + 4/5 · rotation    28×/an
+Règle 20 j, chaque heure, bande 0.00         2018–21 Sharpe +1.70 (3/4 ans) | 2022–26 Sharpe +0.58 · total    +60 % · frais   36 % · années + 4/5 · rotation   107×/an
+Règle 20 j, chaque heure, bande 0.25         2018–21 Sharpe +1.77 (3/4 ans) | 2022–26 Sharpe +0.71 · total    +73 % · frais   34 % · années + 4/5 · rotation   102×/an
+Règle 20 j, chaque heure, bande 0.50         2018–21 Sharpe +1.81 (3/4 ans) | 2022–26 Sharpe +0.74 · total    +79 % · frais   34 % · années + 4/5 · rotation   101×/an
+
+3 meilleurs réglages « tendances courtes » choisis sur 2018–21 :
+Tendance 168h/480h long b0.25                2018–21 Sharpe +1.90 (3/4 ans) | 2022–26 Sharpe +0.83 · total    +72 % · frais   42 % · années + 4/5 · rotation   126×/an
+Tendance 72h/168h/480h long b0.5             2018–21 Sharpe +1.90 (3/4 ans) | 2022–26 Sharpe +0.75 · total    +64 % · frais   55 % · années + 4/5 · rotation   167×/an
+Tendance 168h/480h long b0.5                 2018–21 Sharpe +1.90 (3/4 ans) | 2022–26 Sharpe +0.84 · total    +76 % · frais   42 % · années + 4/5 · rotation   126×/an
+
+3 meilleurs croisements de moyennes choisis sur 2018–21 :
+Moyennes 24h/96h long b0.5                   2018–21 Sharpe +2.18 (4/4 ans) | 2022–26 Sharpe +0.65 · total    +71 % · frais   21 % · années + 3/5 · rotation    59×/an
+Moyennes 24h/96h long b0.25                  2018–21 Sharpe +2.18 (4/4 ans) | 2022–26 Sharpe +0.66 · total    +70 % · frais   21 % · années + 3/5 · rotation    59×/an
+Moyennes 96h/384h long b0.5                  2018–21 Sharpe +2.13 (3/4 ans) | 2022–26 Sharpe +0.86 · total    +89 % · frais    5 % · années + 4/5 · rotation    15×/an
+
+=== 2. Heure de décision, hybride, écarts
+Règle 20 j décidée une fois par jour, selon l'heure UTC de décision (2022–26) :
+  0h:+0.62 1h:+0.63 2h:+0.67 3h:+0.77 4h:+0.70 5h:+0.70 6h:+0.64 7h:+0.63 8h:+0.70 9h:+0.72 10h:+0.70 11h:+0.71 12h:+0.71 13h:+0.75 14h:+0.70 15h:+0.78 16h:+0.73 17h:+0.60 18h:+0.67 19h:+0.59 20h:+0.62 21h:+0.66 22h:+0.63 23h:+0.60
+  moyenne +0.68 · min +0.59 · max +0.78 · 00 h UTC +0.62
+
+Règle 20 j, 1 fois/jour à 00 h (actuel)      2018–21 Sharpe +1.77 (3/4 ans) | 2022–26 Sharpe +0.62 · total    +63 % · frais   10 % · années + 4/5 · rotation    28×/an · écart vs actuel t +nan
+Règle 20 j, sens chaque heure, taille/jour   2018–21 Sharpe +1.73 (3/4 ans) | 2022–26 Sharpe +0.62 · total    +64 % · frais   35 % · années + 4/5 · rotation   104×/an · écart vs actuel t +0.08
+Tendance 168h/480h, sens chaque heure, taille/jour 2018–21 Sharpe +1.88 (3/4 ans) | 2022–26 Sharpe +0.80 · total    +69 % · frais   43 % · années + 4/5 · rotation   128×/an · écart vs actuel t +0.24
+Moyennes 96h/384h, sens chaque heure, taille/jour 2018–21 Sharpe +1.96 (3/4 ans) | 2022–26 Sharpe +0.77 · total    +81 % · frais    6 % · années + 4/5 · rotation    18×/an · écart vs actuel t +0.92
+Moyennes 24h/96h, sens chaque heure, taille/jour 2018–21 Sharpe +2.15 (4/4 ans) | 2022–26 Sharpe +0.60 · total    +65 % · frais   22 % · années + 3/5 · rotation    62×/an · écart vs actuel t +0.03
+Règle 20 j, chaque heure, bande 1,0          2018–21 Sharpe +nan (0/4 ans) | 2022–26 Sharpe +nan · total     +0 % · frais    0 % · années + 0/5 · rotation     0×/an · écart vs actuel t -1.39
+
+=== 3. 24 tranches, krachs
+Règle 20 j, 1 fois/jour à 00 h (actuel)      2018–21 Sharpe +1.77 (3/4 ans) | 2022–26 Sharpe +0.62 · total    +63 % · frais   10 % · années + 4/5 · rotation    28×/an · écart t +nan · baisse max 22–26 -27 %
+Règle 20 j en 24 tranches (chaque heure), b0.25 2018–21 Sharpe +1.91 (3/4 ans) | 2022–26 Sharpe +0.85 · total    +81 % · frais    6 % · années + 4/5 · rotation    18×/an · écart t +2.19 · baisse max 22–26 -26 %
+Règle 20 j en 24 tranches (chaque heure), b0.5 2018–21 Sharpe +1.99 (3/4 ans) | 2022–26 Sharpe +0.87 · total    +76 % · frais    5 % · années + 4/5 · rotation    14×/an · écart t +1.12 · baisse max 22–26 -22 %
+Moyennes 96h/384h chaque heure, taille/jour  2018–21 Sharpe +1.96 (3/4 ans) | 2022–26 Sharpe +0.77 · total    +81 % · frais    6 % · années + 4/5 · rotation    18×/an · écart t +0.92 · baisse max 22–26 -30 %
+Moyennes 96h/384h en 24 tranches, b0.25      2018–21 Sharpe +1.88 (3/4 ans) | 2022–26 Sharpe +0.65 · total    +63 % · frais    4 % · années + 4/5 · rotation    13×/an · écart t +0.00 · baisse max 22–26 -28 %
+½ règle 24 tranches + ½ moyennes 96/384, b0.25 2018–21 Sharpe +2.02 (3/4 ans) | 2022–26 Sharpe +0.83 · total    +81 % · frais    5 % · années + 4/5 · rotation    16×/an · écart t +1.50 · baisse max 22–26 -25 %
+
+Perte pendant les krachs (stratégie, en % du capital) :
+  Règle 20 j, 1 fois/jour à 00 h (actuel)          LUNA mai 2022: +0.0 · FTX nov. 2022: -10.2 · août 2024: -7.2 · oct. 2025: -2.4
+  Règle 20 j en 24 tranches (chaque heure), b0.25  LUNA mai 2022: -0.1 · FTX nov. 2022: -10.2 · août 2024: -7.3 · oct. 2025: -2.8
+  Règle 20 j en 24 tranches (chaque heure), b0.5   LUNA mai 2022: -0.1 · FTX nov. 2022: -10.1 · août 2024: -5.5 · oct. 2025: -2.4
+  Moyennes 96h/384h chaque heure, taille/jour      LUNA mai 2022: +0.0 · FTX nov. 2022: -10.0 · août 2024: -2.8 · oct. 2025: -6.2
+  Moyennes 96h/384h en 24 tranches, b0.25          LUNA mai 2022: +0.0 · FTX nov. 2022: -11.7 · août 2024: -3.7 · oct. 2025: -7.0
+  ½ règle 24 tranches + ½ moyennes 96/384, b0.25   LUNA mai 2022: -0.0 · FTX nov. 2022: -9.9 · août 2024: -5.1 · oct. 2025: -4.6
+
+=== 4. Témoin équitable : même bande, 1 fois par jour
+Témoin 00 h bande 0,25 : Sharpe 2022–26 +0,75 (t vs actuel +3,38) ; bande 0,5 : +0,81
+24 tranches bande 0,25 : +0,85 (t vs témoin +0,70 ; 2018–21 t +0,44) ; bande 0,5 : +0,87 (t −0,62 ; 2018–21 t −1,37)
+Par année (00 h b0,25 → 24 tranches b0,25) : 2018 −17 → −12 % · 2019 +29 → +27 · 2020 +66 → +67 · 2021 +64 → +62 · 2022 −21 → −20 · 2023 +42 → +45 · 2024 +32 → +30 · 2025 +10 → +14 · 2026 +12 → +13
+
+Conclusion : décider chaque heure ne rapporte pas plus (pareil à ±bruit). Le gain réel vient de la « bande » : ne pas retoucher
+la position pour un petit écart de taille (moins de frais) : Sharpe +0,62 → +0,75/+0,81, t +3,4. La règle 20 j appliquée chaque
+heure sans lissage fait ×100 de rotation et perd ses gains en frais. Krachs (FTX, août 2024) : mêmes pertes, l'heure ne protège pas.
